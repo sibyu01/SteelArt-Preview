@@ -19,3 +19,25 @@
 .cart-empty{text-align:center;padding:75px 20px 90px;max-width:600px;margin:auto}.cart-empty-icon{display:grid;place-items:center;margin:0 auto 22px;width:58px;height:58px;border:1px solid #c5a875;border-radius:50%;font-size:27px;color:#9a702e}.cart-empty h1{margin:12px 0 16px}.cart-empty h1 em{color:#a77b35;font-weight:400}.cart-empty>p:not(.eyebrow){font:15px/1.7 Georgia,serif;color:var(--muted);margin:0 auto 25px;max-width:390px}.cart-empty .primary-link{font-size:10px;gap:24px}
 .cart-assurances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;border-top:1px solid var(--line);margin-top:48px;padding-top:23px}.cart-assurances>div{display:flex;align-items:center;gap:12px}.cart-assurances>div>span{color:#a77b35;font-size:20px}.cart-assurances p{display:grid;gap:4px;margin:0;font-size:10px;color:var(--muted)}.cart-assurances strong{font-size:11px;color:var(--ink);font-weight:600}
 @media(max-width:760px){.cart-page{padding:22px 18px 50px}.cart-breadcrumb{margin-bottom:26px}.cart-heading{align-items:flex-start;flex-direction:column;gap:14px}.cart-layout{grid-template-columns:1fr}.cart-summary{position:static}.cart-item{grid-template-columns:82px minmax(0,1fr);gap:13px}.cart-item-image{width:82px}.cart-item-price{grid-column:2;grid-row:1;justify-self:end;font-size:14px}.cart-item-info{grid-column:2;grid-row:1;padding-top:24px}.cart-item-info h2{font-size:17px;padding-right:64px}.cart-item-actions{gap:12px;flex-wrap:wrap}.cart-assurances{grid-template-columns:1fr;gap:14px}.cart-empty{padding:55px 12px 65px}}
+
+/* Repair category sidebar, help panel and information-page text grid */
+.catalog-layout>aside{min-width:0;align-self:start}
+.filter-list{display:flex;flex-direction:column;align-items:stretch;gap:0;border-top:1px solid var(--line);margin-top:18px}
+.filter-list a{display:block;width:100%;padding:11px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.filter-list a:hover,.filter-list a.active{color:var(--ink);padding-left:10px;border-left:2px solid var(--gold)}
+.catalog-help{display:block;margin-top:28px;padding:28px 24px;background:var(--ink);color:#fff}
+.catalog-help .eyebrow{color:var(--gold-light);font-size:8px;letter-spacing:.16em;margin:0 0 12px}
+.catalog-help h2{font:400 clamp(22px,2vw,29px)/1.2 Georgia,"Times New Roman",serif;margin:0 0 12px}
+.catalog-help>p:last-child{color:#d1c8b8;font-size:11px;line-height:1.7;letter-spacing:0;margin:0;max-width:30ch}
+.info-layout{grid-template-columns:minmax(220px,310px) minmax(0,1fr)}
+.info-content{min-width:0}
+.info-section{grid-template-columns:38px minmax(0,1fr);column-gap:24px;row-gap:0;align-items:start}
+.info-section>span{grid-column:1;grid-row:1 / span 2;padding-top:4px}
+.info-section h2{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere;margin:0 0 18px;font-size:clamp(22px,2.2vw,30px);line-height:1.25}
+.info-section p,.info-section ul{grid-column:2;grid-row:2;min-width:0;width:100%;max-width:72ch;overflow-wrap:anywhere}
+.info-section p{margin:0 0 12px;line-height:1.8}
+.info-section ul{padding-left:20px}
+.info-menu a{display:block;line-height:1.55}
+.price-note{display:none!important}
+@media(max-width:820px){.info-layout{grid-template-columns:minmax(0,1fr)}.info-section{grid-template-columns:30px minmax(0,1fr);column-gap:14px}.info-content{padding:40px 22px 70px}.catalog-layout{grid-template-columns:minmax(0,1fr)}.catalog-layout>aside{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.catalog-layout>aside .filter-heading,.catalog-layout>aside .filter-list{grid-column:1}.catalog-layout>aside .catalog-help{grid-column:2;grid-row:1 / span 2;margin-top:0}.filter-list{margin-top:10px}.catalog-help{padding:22px 18px}}
+@media(max-width:520px){.catalog-layout>aside{grid-template-columns:1fr}.catalog-layout>aside .catalog-help{grid-column:1;grid-row:auto}.info-section h2{font-size:22px}}
