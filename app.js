@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const B="/SteelArt-Preview",O="https://steelart-kisisel-takilar.sibyu01.chatgpt.site",Q=s=>document.querySelector(s),A=s=>[...document.querySelectorAll(s)],M=n=>"₺"+Number(n).toLocaleString("tr-TR"),E=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),H=p=>B+p;
+const B="/SteelArt-Preview",O="https://steelart-kisisel-takilar.sibyu01.chatgpt.site",Q=s=>document.querySelector(s),$=Q,A=s=>[...document.querySelectorAll(s)],M=n=>"₺"+Number(n).toLocaleString("tr-TR"),E=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),H=p=>B+p;
 const P=[
 ["isim-kolye-klasik","Kişiye Özel İsim Kolye","İsimli Kolyeler",749,"ÇOK SEVİLEN","/products/isim-kolye.png",["Altın","Gümüş","Rose"],["40 cm","45 cm","50 cm"]],
 ["goz-bileklik","Göz Baskılı Bileklik","Göz Bileklikleri",899,"KİŞİYE ÖZEL","/products/goz-bileklik.png",["Gümüş","Siyah"],["19-20 cm","21-22 cm","23-24 cm"]],
