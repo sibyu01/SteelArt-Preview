@@ -7,6 +7,10 @@ on:
       - 'site.css'
       - 'app.js'
       - '404.html'
+      - 'admin.html'
+      - 'admin.js'
+      - 'admin.css'
+      - 'preview-data.js'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
