@@ -134,3 +134,20 @@
 .instagram-wall{padding:0 10px}.instagram-heading{grid-template-columns:1fr;gap:10px}.social-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.social-grid img{height:68px}
 .footer-main{grid-template-columns:1fr;gap:16px}.footer-links{grid-template-columns:repeat(2,1fr)}.newsletter{grid-column:span 2}
 }
+
+/* Mobile layout refinements based on the supplied reference */
+@media(max-width:720px){
+ .category-ribbon{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:0 12px 8px;scrollbar-width:none}
+ .category-ribbon::-webkit-scrollbar{display:none}
+ .category-card{flex:0 0 42%;height:132px;scroll-snap-align:start}
+ .category-card:last-child{flex:0 0 42%}
+ .category-card img{height:88px;min-height:88px}
+ .home-hero.reference-hero{min-height:0}
+ .reference-hero .home-hero-copy h1{max-width:340px;font-size:clamp(27px,8vw,34px);line-height:1.08}
+ .reference-hero .hero-showcase{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 12px;height:180px;min-height:180px}
+ .reference-hero .hero-showcase img:first-child,.reference-hero .hero-showcase img:last-child{width:100%;height:160px;object-fit:contain}
+ .shop-features{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .promo-banner{min-height:150px}
+ .social-grid img{object-fit:cover}
+}
+.favorite-button.is-favorite{color:#b77b19;background:#fff4dc}
