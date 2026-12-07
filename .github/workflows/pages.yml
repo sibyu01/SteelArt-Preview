@@ -13,7 +13,7 @@ on:
       - 'admin.js'
       - 'admin.css'
       - 'preview-data.js'
-      - '.github/workflows/pages.yml'
+      - 'src/**'\n      - 'scripts/**'\n      - 'tests/**'\n      - 'package.json'\n      - 'ARCHITECTURE.md'\n      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n\n      - name: Validate architecture and references\n        run: npm run check\n\n      - name: Run regression tests\n        run: npm test\n\n      - uses: actions/configure-pages@v5
 
       - name: Upload site files
         uses: actions/upload-pages-artifact@v3
