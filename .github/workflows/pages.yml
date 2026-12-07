@@ -5,6 +5,8 @@ on:
     paths:
       - 'index.html'
       - 'site.css'
+      - 'home-reference.css'
+      - 'assets/**'
       - 'app.js'
       - '404.html'
       - 'admin.html'
