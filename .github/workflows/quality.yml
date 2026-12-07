@@ -1,0 +1,20 @@
+name: SteelArt quality gate
+on:
+  pull_request:
+  push:
+    branches: [main, refactor/page-isolation-architecture]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate architecture and local references
+        run: npm run check
+      - name: Run tests
+        run: npm test
