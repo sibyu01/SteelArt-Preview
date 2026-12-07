@@ -2,7 +2,6 @@ import { P, CATS, group } from "./src/data/products.js";
 import { cart, save, count } from "./src/services/cart.js";
 (()=>{"use strict";
 const B="/SteelArt-Preview",O=B,Q=s=>document.querySelector(s),$=Q,A=s=>[...document.querySelectorAll(s)],M=n=>"₺"+Number(n).toLocaleString("tr-TR"),E=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),H=p=>B+p;
-const group=p=>p[2]==="İsimli Kolyeler"||p[2]==="Fotoğraflı Kolyeler"?"kolye":p[2].includes("Bileklik")||p[2]==="Çelik Takılar"?"bileklik":"erkek";
 function route(){let p=location.pathname;if(p.startsWith(B))p=p.slice(B.length)||"/";return p}
 function setActiveNav(){let p=route(),q=new URLSearchParams(location.search),cat=q.get("kategori")||"";A(".site-header nav a").forEach(a=>{let u=new URL(a.href,location.href),path=u.pathname.startsWith(B)?u.pathname.slice(B.length)||"/":u.pathname,linkCat=new URLSearchParams(u.search).get("kategori")||"",active=path===p&&(path!=="/urunler"||linkCat===cat);if(path==="/"&&p==="/")active=true;a.classList.toggle("active",active);if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")})}
 function navigate(url){const u=new URL(url,location.href);if(u.origin!==location.origin||!u.pathname.startsWith(B))return;location.assign(u.href)}
