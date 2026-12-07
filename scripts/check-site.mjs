@@ -5,14 +5,14 @@ import { spawnSync } from 'node:child_process';
 const required = [
   'index.html', 'admin.html', 'app.js', 'admin.js', 'site.css',
   'src/pages/home/home.css', 'src/pages/admin/admin.css',
-  'src/shared/tokens.css', 'src/README.md', 'ARCHITECTURE.md'
+  'src/shared/tokens.css', 'src/data/products.js', 'src/services/cart.js', 'src/README.md', 'ARCHITECTURE.md'
 ];
 const failures = [];
 for (const file of required) {
   try { await access(file, constants.R_OK); }
   catch { failures.push(`Eksik zorunlu dosya: ${file}`); }
 }
-for (const file of ['app.js', 'admin.js', 'preview-data.js', 'data.js']) {
+for (const file of ['app.js', 'admin.js', 'preview-data.js', 'src/data/products.js', 'src/services/cart.js']) {
   try {
     await access(file, constants.R_OK);
     const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
