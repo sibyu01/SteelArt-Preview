@@ -1,0 +1,10 @@
+:root {
+  --sa-ink: #171512;
+  --sa-paper: #fff9f1;
+  --sa-surface: #fffdf9;
+  --sa-gold: #a9781e;
+  --sa-line: #e8ddce;
+  --sa-muted: #756b5e;
+  --sa-content-max: 1500px;
+  --sa-page-gutter: clamp(12px, 2vw, 30px);
+}
