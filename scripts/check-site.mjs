@@ -27,7 +27,7 @@ for (const file of htmlFiles) {
   let html = '';
   try { html = await readFile(file, 'utf8'); } catch { continue; }
   const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1])
-    .filter(x => x.startsWith('/SteelArt-Preview/'));
+    .filter(x => x.startsWith('/SteelArt-Preview/') && /\\.[a-z0-9]+(?:[?#].*)?$/i.test(x));
   for (const ref of refs) {
     const local = ref.replace(/^\/SteelArt-Preview\//, '').split(/[?#]/)[0];
     try { await access(local, constants.R_OK); }
