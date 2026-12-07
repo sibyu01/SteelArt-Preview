@@ -143,3 +143,119 @@ body{background:var(--sa-paper);color:var(--sa-ink);font-family:Arial,Helvetica,
 .category-card i{font-size:14px;line-height:1}
 .favorite-button{display:grid;place-items:center;line-height:1}
 @media(max-width:760px){.brand-mark{flex-basis:31px;width:31px;height:32px}.header-tools>a{min-width:35px;min-height:40px}.header-tools>a>svg{width:19px;height:19px}.cart-button>svg{width:22px!important;height:22px!important}.shop-features>div{grid-template-columns:26px minmax(0,1fr);column-gap:7px;min-height:46px}.shop-features>div>span{width:25px;height:25px}.shop-features>div>span svg{width:22px;height:22px}.instagram-heading>div:first-child>p{width:26px;height:26px}.instagram-heading>div:first-child>p svg{width:23px;height:23px}}
+
+
+/* 2026-12-07 refinement: uncramp category cards and service assurances without
+   changing the established homepage sections or product-card behavior. */
+.category-ribbon{
+  max-width:1440px;
+  margin:22px auto 18px;
+  padding:0 clamp(18px,3.5vw,52px);
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:16px;
+}
+.category-card{
+  height:150px;
+  min-width:0;
+  border-radius:14px;
+  padding:0;
+  overflow:hidden;
+  display:flex;
+  align-items:flex-end;
+  background:#efe0cd;
+  box-shadow:0 3px 12px #4b32120d;
+}
+.category-card img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 42%;
+}
+.category-card .category-shade{
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg,transparent 30%,#fffaf1 78%,#fffaf1 100%);
+}
+.category-card strong{
+  position:relative;
+  z-index:2;
+  display:block;
+  padding:0 42px 16px 16px;
+  max-width:100%;
+  font-size:15px;
+  line-height:1.2;
+  color:#211c15;
+}
+.category-card i{
+  z-index:3;
+  right:13px;
+  bottom:13px;
+  width:26px;
+  height:26px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#b9872c;
+  color:#fff;
+  font-style:normal;
+  font-size:15px;
+}
+.shop-features{
+  max-width:1380px;
+  margin:14px auto 30px;
+  padding:0 clamp(18px,4vw,58px);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:stretch;
+  gap:0;
+}
+.shop-features>div{
+  min-height:68px;
+  display:grid;
+  grid-template-columns:38px minmax(0,1fr);
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  padding:10px 22px;
+  border-right:1px solid #e7ddcf;
+}
+.shop-features>div:last-child{border-right:0}
+.shop-features>div>span{width:34px;height:34px;color:#9f792b}
+.shop-features>div>span svg{width:30px;height:30px}
+.shop-features p{margin:0;font-size:12px;line-height:1.35;color:#71695e}
+.shop-features strong{display:block;margin-bottom:4px;font-size:14px;line-height:1.2;color:#201b15}
+@media(max-width:760px){
+  .category-ribbon{
+    margin:12px auto 10px;
+    padding:0 12px;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+    overflow:visible;
+  }
+  .category-card{height:112px;border-radius:10px}
+  .category-card img{object-position:center 38%}
+  .category-card strong{font-size:12px;padding:0 34px 12px 11px}
+  .category-card i{width:22px;height:22px;right:9px;bottom:9px;font-size:12px}
+  .shop-features{
+    margin:10px auto 20px;
+    padding:0 12px;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:0;
+  }
+  .shop-features>div{
+    min-height:58px;
+    grid-template-columns:29px minmax(0,1fr);
+    gap:8px;
+    padding:8px 10px;
+    border-right:1px solid #e7ddcf;
+    border-bottom:1px solid #e7ddcf;
+  }
+  .shop-features>div:nth-child(2n){border-right:0}
+  .shop-features>div:nth-last-child(-n+2){border-bottom:0}
+  .shop-features>div>span{width:27px;height:27px}
+  .shop-features>div>span svg{width:25px;height:25px}
+  .shop-features p{font-size:10px;line-height:1.25}
+  .shop-features strong{font-size:11px;margin-bottom:2px}
+}
