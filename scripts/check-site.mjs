@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 
 const required = [
   'index.html', 'admin.html', 'app.js', 'admin.js', 'site.css',
-  'src/pages/home/home.css', 'src/pages/admin/admin.css',
+  'src/pages/home/home.css', 'src/pages/catalog/catalog.css', 'src/pages/admin/admin.css',
   'src/shared/tokens.css', 'src/data/products.js', 'src/services/cart.js', 'src/README.md', 'ARCHITECTURE.md'
 ];
 const failures = [];
@@ -37,6 +37,7 @@ for (const file of htmlFiles) {
 const home = await readFile('index.html', 'utf8').catch(() => '');
 const admin = await readFile('admin.html', 'utf8').catch(() => '');
 if (!home.includes('/src/pages/home/home.css')) failures.push('Ana sayfa kendi CSS dosyasını yüklemiyor.');
+if (!home.includes('/src/pages/catalog/catalog.css')) failures.push('Katalog sayfası kendi CSS dosyasını yüklemiyor.');
 if (!admin.includes('/src/pages/admin/admin.css')) failures.push('Admin kendi CSS dosyasını yüklemiyor.');
 if (!home.includes('<main>') || !home.includes('home-hero')) failures.push('Ana sayfa ana içerik/hero sözleşmesi eksik.');
 if (!admin.includes('admin.js')) failures.push('Admin kontrol betiği bağlanmamış.');
