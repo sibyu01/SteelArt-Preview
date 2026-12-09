@@ -5,15 +5,18 @@ on:
     paths:
       - 'index.html'
       - 'site.css'
-      - 'home-reference.css'
       - 'assets/**'
       - 'app.js'
       - '404.html'
       - 'admin.html'
       - 'admin.js'
-      - 'admin.css'
       - 'preview-data.js'
-      - 'src/**'\n      - 'scripts/**'\n      - 'tests/**'\n      - 'package.json'\n      - 'ARCHITECTURE.md'\n      - '.github/workflows/pages.yml'
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'ARCHITECTURE.md'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -35,16 +38,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n\n      - name: Validate architecture and references\n        run: npm run check\n\n      - name: Run regression tests\n        run: npm test\n\n      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate architecture and references
+        run: npm run check
+
+      - name: Run regression tests
+        run: npm test
+
+      - uses: actions/configure-pages@v5
 
       - name: Upload site files
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
-
-      # GitHub's artifact metadata endpoint can briefly lag behind the upload.
-      - name: Wait for artifact registration
-        run: sleep 15
 
       - name: Deploy to GitHub Pages
         id: deployment
