@@ -22,7 +22,7 @@
 
     /* ---------- Veri ---------- */
     var S = null, cur = null, curNew = false, dirty = false, tab = 'home', q = { s: '', st: '' };
-    var KEYS = ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'settings', 'cms'];
+    var KEYS = ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'settings', 'cms', 'pages'];
     function idb() {
         return new Promise(function (ok, no) {
             var r = indexedDB.open('steelart-preview-db', 1);
@@ -102,6 +102,7 @@
     function linkList() {
         var o = ['/', '/urunler/', '/hakkimizda', '/iletisim', '/bilgi/sss', '/bilgi/iade-degisim', '/bilgi/kargo-teslimat', '/bilgi/gizlilik-kvkk'];
         S.cats.forEach(function (c) { o.push('/urunler/?kategori=' + c.slug); });
+        (S.pages || []).forEach(function (p) { if (o.indexOf(p.path) === -1) { o.push(p.path); } });
         return '<datalist id="links">' + o.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
     }
 
@@ -151,7 +152,7 @@
         },
         pages: function () {
             var c = S.cms, T = function (id, l) { return '<a class="' + (tab === id ? 'on' : '') + '" data-tab="' + id + '">' + l + '</a>'; };
-            var h = '<div class="wrap narrow"><div class="head"><h1>Sayfalar ve bannerlar</h1></div><div class="tabs">' + T('home', 'Ana sayfa') + T('list', 'Ürünler sayfası') + T('footer', 'Alt bilgi') + '</div>';
+            var h = '<div class="wrap narrow"><div class="head"><h1>Sayfalar ve bannerlar</h1></div><div class="tabs">' + T('home', 'Ana sayfa') + T('list', 'Ürünler sayfası') + T('static', 'Hakkımızda, İletişim, Bilgi') + T('footer', 'Alt bilgi') + '</div>';
             if (tab === 'home') {
                 h += '<div class="card"><h2>Ana banner (hero)</h2>' + fld('Üst etiket', 'S.cms.heroBadge') + fld('Başlık', 'S.cms.heroTitle', { type: 'area', rows: 2, hint: 'Satır sonu yeni satır olarak görünür.' }) + fld('Açıklama', 'S.cms.heroDesc', { type: 'area', rows: 3 }) + '<div class="grid2">' + fld('Buton yazısı', 'S.cms.heroBtn') + fld('Buton bağlantısı', 'S.cms.heroLink', { ph: '/urunler/' }) + '</div>' + imgField('Banner görseli', 'S.cms.heroImage', 'Önerilen: yatay, en az 1000 px genişlik.') + '</div>';
                 h += '<div class="card"><h2>Güven şeridi</h2>' + c.trust.map(function (t, i) { return '<div class="grid2">' + fld('Başlık ' + (i + 1), 'S.cms.trust.' + i + '.title') + fld('Açıklama ' + (i + 1), 'S.cms.trust.' + i + '.desc') + '</div>'; }).join('') + '</div>';
@@ -159,6 +160,20 @@
                 [1, 2].forEach(function (n) { h += '<div class="card"><h2>Kampanya banner ' + n + '</h2>' + fld('Başlık', 'S.cms.banner' + n + 'Title') + fld('Açıklama', 'S.cms.banner' + n + 'Text', { type: 'area', rows: 2 }) + '<div class="grid2">' + fld('Buton yazısı', 'S.cms.banner' + n + 'Btn') + fld('Buton bağlantısı', 'S.cms.banner' + n + 'Link') + '</div>' + imgField('Arka plan görseli (isteğe bağlı)', 'S.cms.banner' + n + 'Image') + '</div>'; });
             } else if (tab === 'list') {
                 h += '<div class="card"><h2>Ürünler sayfası başlığı</h2>' + fld('Başlık', 'S.cms.listTitle', { hint: 'Kategori seçilmediğinde gösterilir.' }) + fld('Alt yazı', 'S.cms.listDesc', { type: 'area', rows: 2 }) + imgField('Banner görseli (isteğe bağlı)', 'S.cms.listImage') + '</div>';
+            } else if (tab === 'static') {
+                var TY = { about: 'Hakkımızda sayfası', contact: 'İletişim sayfası', info: 'Bilgi sayfası' };
+                h += '<p class="sub" style="margin:0 0 12px">Bu sayfalar sitede yeni tasarımla görünür. İletişim sayfasındaki telefon, e-posta ve adres <a href="#/settings">Ayarlar</a> bölümünden gelir.</p>';
+                S.pages.forEach(function (pg, i) {
+                    var P = 'S.pages.' + i;
+                    h += '<div class="card"><h2>' + esc(pg.menuTitle || pg.title) + ' <small style="font-weight:400;color:#8a8a8a">— ' + TY[pg.type] + '</small></h2><div class="grid2">' + fld('Menü / bağlantı adı', P + '.menuTitle') + fld('Üst etiket', P + '.eyebrow') + '</div>' + fld('Sayfa başlığı', P + '.title') + fld('Giriş yazısı', P + '.intro', { type: 'area', rows: 2 });
+                    if (pg.type === 'about') { h += fld('Hikâye başlığı', P + '.storyTitle') + fld('Hikâye metni', P + '.story', { type: 'area', rows: 5, hint: 'Her satır ayrı paragraf olur.' }); }
+                    if (pg.type !== 'contact') {
+                        h += '<h3 style="margin:14px 0 8px;font-size:14px">' + (pg.type === 'about' ? 'Değerler kartları' : 'Bölümler') + '</h3>' + pg.sections.map(function (sc, j) { return '<div class="opt" style="padding:12px;margin-bottom:8px">' + fld('Başlık', P + '.sections.' + j + '.t') + fld('Metin', P + '.sections.' + j + '.p', { type: 'area', rows: 3 }) + '<button class="btn sm dng" data-a="secdel" data-i="' + i + '" data-j="' + j + '">Bölümü sil</button></div>'; }).join('') + '<button class="btn sm" data-a="secadd" data-i="' + i + '">+ Bölüm ekle</button>';
+                    }
+                    if (pg.type === 'info') { h += ' <button class="btn sm dng" data-a="pgdel" data-i="' + i + '" style="float:right">Sayfayı sil</button>'; }
+                    h += '<p class="sub" style="margin:12px 0 0">Adres: <code>' + esc(pg.path) + '</code></p></div>';
+                });
+                h += '<button class="btn pri" data-a="pgadd">+ Yeni bilgi sayfası</button>';
             } else {
                 h += '<div class="card"><h2>Alt bilgi</h2>' + fld('Açıklama metni', 'S.settings.footerText', { type: 'area', rows: 2 }) + fld('Telif yazısı', 'S.settings.copyright', { hint: 'Başına yıl otomatik eklenir.' }) + '</div>';
             }
@@ -174,6 +189,9 @@
         settings: function () {
             return '<div class="wrap narrow"><div class="head"><h1>Ayarlar</h1></div>' +
                 '<div class="card"><h2>Mağaza</h2><div class="grid2">' + fld('Logo yazısı', 'S.settings.logoTitle') + fld('Logo alt yazısı', 'S.settings.logoSub') + '</div>' + fld('WhatsApp numarası', 'S.settings.whatsapp', { hint: 'Ülke koduyla, boşluksuz. Örn. 905551234567. Sipariş mesajları bu numaraya gider.' }) + fld('Instagram bağlantısı', 'S.settings.instagram', { ph: 'https://instagram.com/…' }) + '</div>' +
+                '<div class="card"><h2>İletişim bilgileri</h2><p class="sub">İletişim sayfasında ve sipariş sürecinde görünür.</p><div class="grid2">' + fld('Telefon (görünen)', 'S.settings.phone', { ph: '0553 546 81 33' }) + fld('E-posta', 'S.settings.email') + '</div>' + fld('Adres', 'S.settings.address', { type: 'area', rows: 2 }) + fld('Yanıt saatleri', 'S.settings.hours') + '</div>' +
+                '<div class="card"><h2>Sipariş ve kargo</h2><p class="sub">Müşteri WhatsApp ile sipariş verirken bu ayarlar kullanılır.</p><div class="grid2">' + fld('Sipariş no öneki', 'S.settings.orderPrefix', { ph: 'SA', hint: 'Örn. SA-261212-4821' }) + fld('Kargo ücreti (TL)', 'S.settings.shipFee', { type: 'number', num: 1, min: 0, hint: '0 = ücretsiz kargo' }) + '</div>' + fld('Ücretsiz kargo limiti (TL)', 'S.settings.freeOver', { type: 'number', num: 1, min: 0, hint: 'Sepet bu tutara ulaşınca kargo ücretsiz olur. 0 = limit yok.' }) +
+                fld('Ödeme yöntemleri', 'S.settings.payMethods', { type: 'area', rows: 3, lines: 1, hint: 'Her satıra bir yöntem. Müşteri sipariş formunda seçer.' }) + fld('Ödeme bilgilendirme metni', 'S.settings.payNote', { type: 'area', rows: 2 }) + fld('Sipariş özeti notu', 'S.settings.orderNote', { type: 'area', rows: 2, hint: 'Sepet özetinin altında görünür.' }) + '</div>' +
                 '<div class="card"><h2>Yedekleme</h2><p class="sub">Önizleme verileri bu tarayıcıda saklanır. Başka bir cihaza taşımak veya yedek almak için dışa aktarın.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="export">Yedeği indir</button><label class="btn" style="cursor:pointer">Yedekten yükle<input type="file" accept=".json" hidden data-a="import"></label><button class="btn dng" data-a="reset">Varsayılana sıfırla</button></div></div></div>';
         }
     };
@@ -286,6 +304,10 @@
         else if (a === 'vdel') { cur.options[i].values.splice(parseInt(el.dataset.j, 10), 1); }
         else if (a === 'lmove') { move(getp(path), i, d); } else if (a === 'ldel') { getp(path).splice(i, 1); } else if (a === 'ladd') { getp(path).push({ label: '', url: '/' }); }
         else if (a === 'clearimg') { setp(path, ''); }
+        else if (a === 'secadd') { S.pages[i].sections.push({ t: 'Yeni bölüm', p: '' }); }
+        else if (a === 'secdel') { S.pages[i].sections.splice(parseInt(el.dataset.j, 10), 1); }
+        else if (a === 'pgdel') { if (!confirm('"' + S.pages[i].title + '" sayfası silinsin mi? Menülerdeki bağlantıyı da kaldırmayı unutmayın.')) { return; } S.pages.splice(i, 1); }
+        else if (a === 'pgadd') { var tt = prompt('Sayfa başlığı:'); if (!tt) { return; } var ps = slugify(tt); while (S.pages.some(function (x) { return x.slug === ps; })) { ps += '-2'; } S.pages.push({ slug: ps, path: '/sayfa/?s=' + ps, type: 'info', menuTitle: tt, eyebrow: 'BİLGİ', title: tt, intro: '', sections: [{ t: 'Başlık', p: '' }] }); }
         else if (a === 'catadd') { var nm = prompt('Kategori adı:'); if (!nm) { return; } var sl = slugify(nm); while (S.cats.some(function (c) { return c.slug === sl; })) { sl += '-2'; } S.cats.push({ slug: sl, name: nm, parent: '' }); }
         else if (a === 'catdel') { var c = S.cats[i]; if (!confirm('"' + c.name + '" silinsin mi? Bu kategorideki ürünler kategorisiz kalır.')) { return; } S.products.forEach(function (p) { if (p.category === c.slug) { p.category = ''; } }); S.cats.forEach(function (x) { if (x.parent === c.slug) { x.parent = ''; } }); S.cats.splice(i, 1); }
         else if (a === 'dup') { var cp = clone(cur); cp.name += ' (kopya)'; var base = cp.id + '-kopya', id = base, n = 2; while (S.products.some(function (p) { return p.id === id; })) { id = base + n++; } cp.id = id; cp.active = false; S.products.unshift(cp); persist().then(function () { toast('Ürün çoğaltıldı (taslak olarak).'); location.hash = '#/products/' + id; }); return; }
