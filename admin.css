@@ -115,3 +115,15 @@ table.t{width:100%;border-collapse:collapse}
 @media(max-width:900px){.side{transform:translateX(-100%);transition:.2s}.side.open{transform:none;box-shadow:4px 0 20px rgba(0,0,0,.2)}main{margin-left:0;padding:16px 14px 120px}.burger{display:block}.cols{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.savebar{left:0;padding:0 14px}.grid2,.grid3{grid-template-columns:1fr}.vals .v,.vals .vh{grid-template-columns:1fr 1fr!important}.le{grid-template-columns:1fr}.t .hm{display:none}}
 
 body.dirty main{padding-top:84px}
+/* görsel düzenleyici + indirimler */
+.edbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.edbar select{min-width:220px}
+.seg{display:inline-flex;border:1px solid var(--line2,#ddd);border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;padding:8px 12px;cursor:pointer;font:inherit}.seg button.on{background:#1a1a1a;color:#fff}
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.edframe{background:#e9e9e9;border:1px solid var(--line2,#ddd);border-radius:12px;padding:0;justify-content:flex-start;height:calc(100vh - 230px);min-height:480px;overflow:hidden;display:flex;justify-content:center}
+.edframe iframe{width:100%;height:100%;border:0;background:#fff}
+.edframe.mob{padding:12px 0;justify-content:center}.edframe.mob iframe{width:390px;max-width:100%;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.edside{display:grid;gap:12px;position:sticky;top:76px;max-height:calc(100vh - 100px);overflow:auto}
+.edl{list-style:none;margin:0;padding:0;display:grid;gap:8px}.edl li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line2,#eee);padding-bottom:8px}.edl small{display:block;color:#888;text-decoration:line-through}.edl b{font-weight:600;font-size:13px}
+.chipst{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;background:#eee;color:#555}.chipst.on{background:#d9f3e2;color:#17673a}.chipst.plan{background:#fff0c9;color:#7a5a00}
+.chipb{border:1px solid var(--line2,#ccc);background:#fff;border-radius:20px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}.chipb.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+@media (max-width:1100px){.edgrid{grid-template-columns:1fr}.edside{position:static;max-height:none}.edframe{height:70vh}}

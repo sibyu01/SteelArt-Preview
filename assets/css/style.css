@@ -1903,3 +1903,6 @@ a.pg-ch:hover{border-color:var(--gold,#c9a227)}.pg-ch strong{display:block}.pg-c
   .ct-modal{align-items:end;padding:0}.ct-dlg{border-radius:18px 18px 0 0;max-height:92vh}
   #st-note{bottom:24px}
 }
+.ct-sr.disc{color:#1e7a43}.ct-promo{background:#fbf3d9;border-radius:10px;padding:8px 12px;font-size:13px;color:#7a6320;margin:8px 0 0}
+.ct-coupon{margin:12px 0 0}.ct-coupon-row{display:flex;gap:8px}.ct-coupon-row input{flex:1;min-width:0;border:1px solid #e0d6bd;border-radius:10px;padding:10px 12px;font:15px Inter,sans-serif;text-transform:uppercase}
+.ct-coupon-ok{display:flex;justify-content:space-between;align-items:center;background:#e6f6ec;border-radius:10px;padding:8px 12px;color:#1e7a43;font-size:14px}.ct-coupon-ok span{display:inline-flex;gap:6px;align-items:center}

@@ -37,7 +37,8 @@
         var o = JSON.parse(JSON.stringify(base));
         if (!over) { return o; }
         ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'pages'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } });
-        ['settings', 'cms'].forEach(function (k) { for (var x in (over[k] || {})) { o[k][x] = over[k][x]; } });
+        ['settings', 'cms', 'texts', 'imgs'].forEach(function (k) { o[k] = o[k] || {}; for (var x in (over[k] || {})) { o[k][x] = over[k][x]; } });
+        if (over.discounts) { o.discounts = over.discounts; }
         return o;
     }
     function catName(slug) { var c = S.cats.filter(function (x) { return x.slug === slug; })[0]; return c ? c.name : ''; }
@@ -149,6 +150,7 @@
             if (i === 0 && el.tagName === 'A') { el.href = 'https://wa.me/' + cs.whatsapp; }
         });
         // logo
+        if (cs.logoImage) { $$('.logo-icon').forEach(function (e) { e.innerHTML = '<img src="' + esc(img(cs.logoImage)) + '" alt="" style="height:40px;width:auto;max-width:120px;object-fit:contain;display:block">'; }); }
         $$('.logo-title').forEach(function (e) { e.textContent = cs.logoTitle; });
         $$('.logo-subtitle').forEach(function (e) { e.textContent = cs.logoSub; });
         // ana menü
@@ -215,6 +217,14 @@
             if (list.length < 4) { P.filter(function (p) { return p.active && !p.featured; }).slice(0, 4 - list.length).forEach(function (p) { list.push(p); }); }
             pg.innerHTML = list.map(card).join('');
         }
+        var secs = $$('main > section'), rv = secs[5];
+        if (rv) {
+            var rt = $('.section-title', rv); if (rt) { rt.textContent = c.reviewsTitle; }
+            var rg = $('.reviews-grid', rv); if (rg) { rg.innerHTML = (c.reviews || []).map(function (r) { return '<div class="review-card"><div class="review-stars">' + '★★★★★☆☆☆☆☆'.slice(5 - Math.max(0, Math.min(5, r.stars || 5)), 10 - Math.max(0, Math.min(5, r.stars || 5))) + '</div><p class="review-text">"' + esc(r.text) + '"</p><div class="review-author"><div style="width:36px;height:36px;border-radius:50%;background:#EDE4D4;"></div><span>' + esc(r.name) + '</span></div></div>'; }).join(''); }
+            var rl = $('.section-link', rv); if (rl) { rl.style.display = 'none'; }
+        }
+        ['hero', 'cats', 'trust', 'best', 'banners', 'reviews'].forEach(function (k, i) { if (c.hide && c.hide[k] && secs[i]) { secs[i].style.display = 'none'; } });
+        if (c.reviews && !c.reviews.length && rv) { rv.style.display = 'none'; }
         [1, 2].forEach(function (n) {
             var el = $('.banner-card.' + (n === 1 ? 'dark' : 'gold')); if (!el) { return; }
             $('h3', el).textContent = c['banner' + n + 'Title']; $('p', el).textContent = c['banner' + n + 'Text'];
@@ -407,6 +417,43 @@
     }
     function lineVal(c) { return c.type === 'file' ? 'Fotoğraf yüklendi' : c.value; }
 
+    var COUPON_KEY = 'steelart-coupon';
+    function getCouponCode() { try { return localStorage.getItem(COUPON_KEY) || ''; } catch (e) { return ''; } }
+    function setCouponCode(c) { try { if (c) { localStorage.setItem(COUPON_KEY, c); } else { localStorage.removeItem(COUPON_KEY); } } catch (e) { } }
+    function inRange(d) { var t = new Date().toISOString().slice(0, 10); return (!d.from || t >= d.from) && (!d.to || t <= d.to); }
+    function elig(items, d) {
+        var base = 0; items.forEach(function (i) { var p = bySlug[i.slug]; if (!d.cats || !d.cats.length || (p && d.cats.indexOf(p.category) > -1)) { base += i.price * i.quantity; } }); return base;
+    }
+    function amountOf(d, base) { var a = d.type === 'percent' ? base * (Number(d.value) || 0) / 100 : Math.min(Number(d.value) || 0, base); return Math.round(Math.min(a, base) * 100) / 100; }
+    function priceCart(items, code) {
+        var st = S.settings, DS = S.discounts || { coupons: [], auto: [] }, sub = 0, qty = 0, res = { lines: [], hints: [], coupon: null, couponError: '', freeShip: false };
+        items.forEach(function (i) { sub += i.price * i.quantity; qty += i.quantity; });
+        sub = Math.round(sub * 100) / 100; res.sub = sub;
+        var best = null;
+        (DS.auto || []).forEach(function (d) {
+            if (!d.active || !inRange(d)) { return; }
+            var okTotal = !(Number(d.minTotal) > 0) || sub >= d.minTotal, okQty = !(Number(d.minQty) > 0) || qty >= d.minQty;
+            if (okTotal && okQty) { var a = amountOf(d, elig(items, d)); if (a > 0 && (!best || a > best.amount)) { best = { name: d.name || 'İndirim', amount: a }; } }
+            else if (d.name) { if (!okTotal) { res.hints.push(money(d.minTotal - sub) + ' TL daha ekleyin: ' + d.name); } else if (!okQty) { res.hints.push((d.minQty - qty) + ' ürün daha ekleyin: ' + d.name); } }
+        });
+        var disc = 0; if (best) { res.lines.push({ label: best.name, amount: best.amount }); disc += best.amount; }
+        if (code) {
+            var c = (DS.coupons || []).filter(function (k) { return k.active && String(k.code).trim().toLocaleUpperCase('tr') === code.trim().toLocaleUpperCase('tr'); })[0];
+            if (!c) { res.couponError = 'Bu indirim kodu geçerli değil.'; }
+            else if (!inRange(c)) { res.couponError = 'Bu kodun kullanım süresi dolmuş veya henüz başlamamış.'; }
+            else if (Number(c.min) > 0 && sub - disc < c.min) { res.couponError = 'Bu kod için sepet tutarı en az ' + money(c.min) + ' TL olmalı.'; }
+            else if (c.type !== 'ship' && elig(items, c) <= 0) { res.couponError = 'Bu kod sepetinizdeki ürünlerde geçerli değil.'; }
+            else {
+                res.coupon = { code: c.code };
+                if (c.type === 'ship') { res.freeShip = true; res.lines.push({ label: 'Kupon (' + c.code + '): ücretsiz kargo', amount: 0 }); }
+                else { var a2 = Math.min(amountOf(c, elig(items, c)), sub - disc); res.lines.push({ label: 'Kupon (' + c.code + ')', amount: a2 }); disc += a2; }
+            }
+        }
+        res.discount = Math.round(disc * 100) / 100; res.net = Math.round((sub - disc) * 100) / 100;
+        res.ship = res.freeShip ? 0 : shipOf(res.net); res.total = Math.round((res.net + res.ship) * 100) / 100;
+        return res;
+    }
+
     function changeQty(key, q) {
         var c = getCart();
         c = q <= 0 ? c.filter(function (i) { return i.key !== key; }) : c.map(function (i) { if (i.key === key) { var p = bySlug[i.slug]; i.quantity = Math.max(1, Math.min(p ? Math.max(1, Math.min(99, p.stock)) : 99, q)); } return i; });
@@ -476,10 +523,12 @@
         var f0 = $('input:not([type=file]),button.ct-chip', m); if (f0) { f0.focus(); }
     }
 
-    function orderMessage(items, cu, total, ship, no) {
+    function orderMessage(items, cu, pr, no) {
+        var total = pr.sub, ship = pr.ship;
         var st = S.settings, d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
         var L = [];
         L.push('*YENİ SİPARİŞ — ' + no + '*');
+        if (st.orderGreeting) { L.push(st.orderGreeting); }
         L.push(pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()));
         L.push('', '*MÜŞTERİ BİLGİLERİ*', 'Ad Soyad: ' + cu.name, 'Telefon: ' + cu.phone);
         if (cu.email) { L.push('E-posta: ' + cu.email); }
@@ -490,11 +539,13 @@
             (i.customization || []).forEach(function (c) { L.push('   • ' + c.label + ': ' + lineVal(c)); });
             L.push('   Adet: ' + i.quantity + ' × ' + money(i.price) + ' TL = *' + money(i.price * i.quantity) + ' TL*');
         });
-        L.push('', '------------------------------', 'Ara toplam: ' + money(total) + ' TL', 'Kargo: ' + (ship ? money(ship) + ' TL' : 'Ücretsiz'), '*GENEL TOPLAM: ' + money(total + ship) + ' TL*');
+        L.push('', '------------------------------', 'Ara toplam: ' + money(total) + ' TL');
+        pr.lines.forEach(function (l) { L.push(l.label + (l.amount ? ': -' + money(l.amount) + ' TL' : '')); });
+        L.push('Kargo: ' + (ship ? money(ship) + ' TL' : 'Ücretsiz'), '*GENEL TOPLAM: ' + money(pr.total) + ' TL*');
         L.push('', 'Ödeme yöntemi: ' + cu.pay);
         if (cu.note) { L.push('Sipariş notu: ' + cu.note); }
         if (items.some(function (i) { return (i.customization || []).some(function (c) { return c.type === 'file'; }); })) { L.push('', 'Not: Fotoğrafı bu sohbetten ayrıca göndereceğim.'); }
-        L.push('', 'Siparişimin onaylanmasını rica ederim. Teşekkürler.');
+        L.push('', st.orderClosing || 'Siparişimin onaylanmasını rica ederim. Teşekkürler.');
         return L.join('\n');
     }
 
@@ -504,7 +555,7 @@
         if (emptyHTML === null) { emptyHTML = page.innerHTML; }
         var items = getCart();
         if (!items.length) { page.innerHTML = emptyHTML; return; }
-        var st = S.settings, cu = getCust(), total = items.reduce(function (s, i) { return s + i.price * i.quantity; }, 0), ship = shipOf(total), count = items.reduce(function (s, i) { return s + i.quantity; }, 0);
+        var st = S.settings, cu = getCust(), pr = priceCart(items, getCouponCode()), total = pr.sub, ship = pr.ship, count = items.reduce(function (s, i) { return s + i.quantity; }, 0);
         var fv = function (k) { return esc(cu[k] || ''); };
         var html = '<h1 class="cart-title">Sepetim <small>' + count + ' ürün</small></h1><div class="ct-grid"><div class="ct-main"><section class="ct-card"><h2 class="ct-h"><span>1</span>Sepetinizdeki ürünler</h2>';
         items.forEach(function (i) {
@@ -525,9 +576,13 @@
             '<div class="ct-fld" data-k="address"><label for="ct-address">Açık adres <b>*</b></label><textarea id="ct-address" name="address" rows="3" autocomplete="street-address" placeholder="Cadde / sokak, bina ve daire no">' + fv('address') + '</textarea><p class="ct-err" hidden></p></div>' +
             '<div class="ct-fld" data-k="note"><label for="ct-note">Sipariş notu (isteğe bağlı)</label><textarea id="ct-note" name="note" rows="2" placeholder="Hediye notu, teslimat tarifi vb.">' + fv('note') + '</textarea></div></form></section>' +
             '<section class="ct-card"><h2 class="ct-h"><span>3</span>Ödeme yöntemi</h2><div class="ct-pay">' + (st.payMethods || []).map(function (m, k) { return '<label class="ct-radio"><input type="radio" name="pay" value="' + esc(m) + '"' + ((cu.pay ? cu.pay === m : k === 0) ? ' checked' : '') + '><span>' + esc(m) + '</span></label>'; }).join('') + '</div>' + (st.payNote ? '<p class="ct-help">' + esc(st.payNote) + '</p>' : '') + '</section></div>' +
-            '<aside class="ct-side"><div class="ct-card ct-sum"><h2>Sipariş özeti</h2><div class="ct-sr"><span>Ara toplam</span><b>' + money(total) + ' TL</b></div><div class="ct-sr"><span>Kargo</span><b>' + (ship ? money(ship) + ' TL' : 'Ücretsiz') + '</b></div>' +
-            (ship && Number(st.freeOver) > 0 ? '<p class="ct-help">' + money(st.freeOver - total) + ' TL daha ekleyin, kargo ücretsiz olsun.</p>' : '') +
-            '<div class="ct-sr tot"><span>Genel toplam</span><b>' + money(total + ship) + ' TL</b></div>' +
+            '<aside class="ct-side"><div class="ct-card ct-sum"><h2>Sipariş özeti</h2><div class="ct-sr"><span>Ara toplam</span><b>' + money(total) + ' TL</b></div>' +
+            pr.lines.map(function (l) { return '<div class="ct-sr disc"><span>' + esc(l.label) + '</span><b>' + (l.amount ? '−' + money(l.amount) + ' TL' : 'Ücretsiz') + '</b></div>'; }).join('') +
+            '<div class="ct-sr"><span>Kargo</span><b>' + (ship ? money(ship) + ' TL' : 'Ücretsiz') + '</b></div>' +
+            (ship && Number(st.freeOver) > 0 && !pr.freeShip ? '<p class="ct-help">' + money(Math.max(0, st.freeOver - pr.net)) + ' TL daha ekleyin, kargo ücretsiz olsun.</p>' : '') +
+            pr.hints.slice(0, 2).map(function (h) { return '<p class="ct-promo">' + esc(h) + '</p>'; }).join('') +
+            '<div class="ct-sr tot"><span>Genel toplam</span><b>' + money(pr.total) + ' TL</b></div>' +
+            ((S.discounts.coupons || []).some(function (k) { return k.active; }) || getCouponCode() ? '<div class="ct-coupon">' + (pr.coupon ? '<div class="ct-coupon-ok"><span>' + icon('check', 16) + ' <b>' + esc(pr.coupon.code) + '</b> uygulandı</span><button type="button" class="ct-lnk dng" id="cp-rm">Kaldır</button></div>' : '<div class="ct-coupon-row"><input id="cp-in" type="text" placeholder="İndirim kodu" value="' + esc(getCouponCode()) + '" autocapitalize="characters"><button type="button" class="btn btn-outline" id="cp-ap">Uygula</button></div>' + (pr.couponError ? '<p class="ct-err">' + esc(pr.couponError) + '</p>' : '')) + '</div>' : '') +
             '<label class="ct-kvkk"><input type="checkbox" id="ct-kvkk"> <span><a href="' + B + '/bilgi/gizlilik-kvkk/" target="_blank">Gizlilik ve KVKK</a> metnini okudum, bilgilerimin siparişim için kullanılmasını kabul ediyorum.</span></label><p class="ct-err" id="ct-kvkk-err" hidden>Devam etmek için onaylamalısınız.</p>' +
             '<button type="button" class="btn btn-primary btn-full ct-send" id="wa-order">' + icon('whatsapp', 20) + ' Siparişi WhatsApp ile Gönder</button>' +
             '<p class="ct-help">' + esc(st.orderNote || '') + '</p><a href="' + B + '/urunler/" class="btn btn-outline btn-full">Alışverişe devam et</a></div></aside></div>';
@@ -543,6 +598,11 @@
         $$('[data-rm]', page).forEach(function (b) { b.addEventListener('click', function () { changeQty(b.dataset.rm, 0); }); });
         $$('[data-edit]', page).forEach(function (b) { b.addEventListener('click', function () { openEdit(b.dataset.edit); }); });
 
+        var cin = $('#cp-in', page); if (cin) {
+            var ap = function () { var v = cin.value.trim(); setCouponCode(v); rerenderCart(); };
+            $('#cp-ap', page).addEventListener('click', ap); cin.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ap(); } });
+        }
+        var crm = $('#cp-rm', page); if (crm) { crm.addEventListener('click', function () { setCouponCode(''); rerenderCart(); }); }
         var form = $('#ct-form', page);
         function read() {
             var o = {}; $$('input,textarea', form).forEach(function (e) { o[e.name] = e.value.trim(); });
@@ -569,7 +629,7 @@
             var o = validate(); if (!o) { return; }
             var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
             var no = (st.orderPrefix || 'SA') + '-' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + Math.floor(1000 + Math.random() * 9000);
-            var msg = orderMessage(getCart(), o, total, ship, no), link = 'https://wa.me/' + st.whatsapp + '?text=' + encodeURIComponent(msg);
+            var msg = orderMessage(getCart(), o, priceCart(getCart(), getCouponCode()), no), link = 'https://wa.me/' + st.whatsapp + '?text=' + encodeURIComponent(msg);
             save(); showSent(page, no, msg, link);
             window.open(link, '_blank');
         });
@@ -768,6 +828,28 @@
         refresh();
     }
 
+    /* ---------- Görsel düzenleyicinin kaydettiği yazı / görsel değişiklikleri ---------- */
+    function applyOverrides() {
+        var T = S.texts || {}, I = S.imgs || {};
+        function run() {
+            var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { var pn = n.parentNode; return !pn || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(pn.nodeName) || (pn.closest && pn.closest('svg,#st-note')) ? 2 : 1; } }), n, list = [];
+            while ((n = tw.nextNode())) { list.push(n); }
+            list.forEach(function (n) {
+                var raw = n.nodeValue, t = raw.trim(); if (!t && !n.__o) { return; }
+                var key = n.__o || t;
+                if (Object.prototype.hasOwnProperty.call(T, key)) { if (!n.__o) { n.__o = t; } if (t !== T[key]) { n.nodeValue = raw.replace(t, T[key]); } }
+            });
+            $$('img').forEach(function (im) {
+                var k = im.__s || im.getAttribute('src'); if (!k) { return; }
+                if (Object.prototype.hasOwnProperty.call(I, k)) { if (!im.__s) { im.__s = k; } if (im.getAttribute('src') !== I[k]) { im.setAttribute('src', I[k]); } }
+            });
+        }
+        run();
+        if (Object.keys(T).length || Object.keys(I).length) {
+            var tm; new MutationObserver(function () { clearTimeout(tm); tm = setTimeout(run, 60); }).observe(document.body, { childList: true, subtree: true });
+        }
+    }
+
     /* ---------- Başlat ---------- */
     function loadScript(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.body.appendChild(s); }); }
     function reveal() { document.documentElement.classList.remove('st-wait'); }
@@ -796,6 +878,7 @@
             });
         }
         if (pageProduct) { try { bindPreview(pageProduct); } catch (e) { if (window.console) { console.error(e); } } }
+        try { applyOverrides(); } catch (e) { if (window.console) { console.error(e); } }
         reveal();
     }).catch(reveal);
 })();

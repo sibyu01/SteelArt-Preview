@@ -30,3 +30,18 @@ window.STORE={"v": 3, "base": "/SteelArt-Preview", "fonts": [{"id": "imza", "lab
 window.STORE.icons.trash = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/>';
 window.STORE.icons.whatsapp = '<path d="M3 21l1.6-4.7A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1L3 21z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.3-1.8-.9-.8.6a4 4 0 01-1.8-1.8l.6-.8-.9-1.8L9 9.5z"/>';
 window.STORE.topbar[0] = window.STORE.topbar[0].replace(/0 \(555\) 123 45 67/, window.STORE.settings.phone);
+
+/* ---- Ek varsayılanlar: indirimler, yorumlar, düzenleyici verileri ---- */
+(function (D) {
+    D.texts = D.texts || {}; D.imgs = D.imgs || {};
+    D.discounts = D.discounts || { coupons: [{ id: 'k1', code: 'HOSGELDIN10', type: 'percent', value: 10, min: 0, from: '', to: '', cats: [], active: false }], auto: [] };
+    D.settings.logoImage = D.settings.logoImage || '';
+    D.settings.orderGreeting = D.settings.orderGreeting || '';
+    D.settings.orderClosing = D.settings.orderClosing || 'Siparişimin onaylanmasını rica ederim. Teşekkürler.';
+    D.cms.hide = D.cms.hide || {};
+    D.cms.reviewsTitle = D.cms.reviewsTitle || 'Müşteri Yorumları';
+    D.cms.reviews = D.cms.reviews || [
+        { name: 'Ahmet K.', text: 'Bileklik tam istediğim gibi geldi. İşçilik ve kalite gerçekten harika. Teşekkürler Steel Art.', stars: 5 },
+        { name: 'Seda M.', text: 'Eşime hediye olarak aldım. Fotoğraf baskısı çok net ve detaylı. Çok beğendik.', stars: 5 },
+        { name: 'Merve T.', text: 'İsim kolye hem şık hem de kaliteli. Hızlı kargo ve özenli paketleme için teşekkür ederim.', stars: 5 }];
+})(window.STORE);
