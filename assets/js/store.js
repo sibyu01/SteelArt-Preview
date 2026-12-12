@@ -14,7 +14,7 @@
         return '<svg class="icon" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (D.icons[n] || D.icons.gem) + '</svg>';
     };
     var img = function (s) { return !s ? '' : (/^(data:|https?:)/.test(s) ? s : (s.indexOf(B + '/') === 0 ? s : B + s)); };
-    var S = null, P = [], bySlug = {};
+    var S = null, P = [], bySlug = {}, pageProduct = null;
 
     /* ---------- Veri ---------- */
     function loadState() {
@@ -170,6 +170,21 @@
         var cp = $('.footer-bottom p'); if (cp) { cp.innerHTML = '&copy; ' + new Date().getFullYear() + ' ' + esc(cs.copyright); }
         var ig = $('.social-links a[aria-label=Instagram]'); if (ig && cs.instagram) { ig.href = cs.instagram; ig.target = '_blank'; }
         var wa = $('.social-links a[aria-label=WhatsApp]'); if (wa) { wa.href = 'https://wa.me/' + cs.whatsapp; wa.target = '_blank'; }
+        // mobil menü
+        var ha = $('.header-actions');
+        if (ha && nav && !$('.nav-toggle')) {
+            var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'nav-toggle'; bt.setAttribute('aria-label', 'Menü'); bt.setAttribute('aria-expanded', 'false');
+            bt.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+            bt.addEventListener('click', function () { var o = nav.classList.toggle('open'); bt.setAttribute('aria-expanded', o); document.body.classList.toggle('nav-open', o); });
+            ha.appendChild(bt);
+        }
+        var side = $('.sidebar');
+        if (side && !$('.filter-toggle')) {
+            var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'filter-toggle';
+            fb.innerHTML = icon('filter', 18) + ' Filtrele &amp; Kategoriler';
+            fb.addEventListener('click', function () { var o = side.classList.toggle('open'); fb.classList.toggle('on', o); });
+            side.parentNode.insertBefore(fb, side);
+        }
         paintCount();
     }
 
@@ -291,7 +306,7 @@
     /* ---------- Ürün sayfası ---------- */
     function optionHTML(o, i, p) {
         var id = 'o' + i, req = o.required, label = esc(o.name) + (req ? ' <span class="required">*</span>' : '');
-        var h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '">';
+        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '">';
         if (o.type === 'text') {
             h += '<label class="option-label" for="opt-' + id + '">' + label + '</label><div class="input-counter"><input type="text" id="opt-' + id + '" name="opt[' + id + ']" class="form-control js-text"' + (o.maxLength ? ' maxlength="' + o.maxLength + '"' : '') + ' placeholder="' + esc(o.placeholder) + '"' + (req ? ' required' : '') + ' autocomplete="off">' + (o.maxLength ? '<span class="counter"><span class="js-count">0</span> / ' + o.maxLength + '</span>' : '') + '</div>';
             if (o.help) { h += '<p class="help-text">' + icon('check', 14) + ' ' + esc(o.help) + '</p>'; }
@@ -304,7 +319,8 @@
             }).join('') + '</div>';
         } else if (o.type === 'select') {
             h += '<span class="option-label">' + label + '</span><div class="option-buttons" role="radiogroup">' + o.values.map(function (v, j) {
-                return '<label class="option-btn"><input type="radio" name="opt[' + id + ']" value="' + j + '" data-price="' + (v.price || 0) + '" data-text="' + esc(v.label + (v.sub ? ' (' + v.sub + ')' : '')) + '"' + (req ? ' required' : '') + (req && j === 0 ? ' checked' : '') + '><span>' + esc(v.label) + (v.sub ? ' <small>(' + esc(v.sub) + ')</small>' : '') + (v.price ? '<small class="opt-price">' + (v.price > 0 ? '+' : '−') + money(Math.abs(v.price)) + ' TL</small>' : '') + '</span></label>';
+                var fid = role === 'font' ? (v.font || fontFor(v.label)) : '', ff = fid && FONT[fid] ? FONT[fid] : null;
+                return '<label class="option-btn' + (ff ? ' font-btn' : '') + '"><input type="radio" name="opt[' + id + ']" value="' + j + '" data-price="' + (v.price || 0) + '" data-text="' + esc(v.label + (v.sub ? ' (' + v.sub + ')' : '')) + '"' + (ff ? ' data-font="' + fid + '"' : '') + (req ? ' required' : '') + (req && j === 0 ? ' checked' : '') + '><span>' + (ff ? '<em class="fb-sample" data-fontbtn="' + esc(v.label) + '" style="font-family:' + esc(ff.css) + (ff.upper ? ';text-transform:uppercase;letter-spacing:.1em' : '') + '">' + esc(v.label) + '</em><small class="fb-name">' + esc(v.label) + '</small>' : esc(v.label)) + (v.sub ? ' <small>(' + esc(v.sub) + ')</small>' : '') + (v.price ? '<small class="opt-price">' + (v.price > 0 ? '+' : '−') + money(Math.abs(v.price)) + ' TL</small>' : '') + '</span></label>';
             }).join('') + '</div>';
         }
         return h + '</div>';
@@ -317,9 +333,10 @@
             root.innerHTML = '<div class="empty-state big"><p>Bu ürün bulunamadı veya şu an yayında değil.</p><a href="' + B + '/urunler/" class="btn btn-primary">Ürünlere Dön</a></div>'; return true;
         }
         document.title = p.name + ' | SteelArt Kuyumculuk';
+        if (!$('#sa-fonts')) { var lk = document.createElement('link'); lk.id = 'sa-fonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Allura&family=Caveat:wght@600&family=Cinzel:wght@600&family=Dancing+Script:wght@600&family=Great+Vibes&family=Montserrat:wght@500&family=Playfair+Display:wght@600&display=swap'; document.head.appendChild(lk); }
         var inStock = p.stock > 0, files = [], others = [], text = null;
         (p.options || []).forEach(function (o, i) { var x = { o: o, i: i }; if (o.type === 'file') { files.push(x); } else { others.push(x); if (o.type === 'text' && !text) { text = x; } } });
-        var hasPrev = files.length || text, ims = p.images.map(img), main = ims[0];
+        var pv = previewCfg(p); pageProduct = p; var ims = p.images.map(img), main = ims[0];
         var c = S.cats.filter(function (x) { return x.slug === p.category; })[0];
         var hl = p.highlights.map(function (l) { var s = l.split('|'); return s.length > 1 ? [s[0].trim(), s[1].trim()] : ['gem', s[0].trim()]; });
         var ship = p.tabShipping.length ? p.tabShipping : ['Aynı gün kargo, ücretsiz teslimat.'], ret = p.tabReturn.length ? p.tabReturn : ['14 gün içinde kolay iade ve değişim.'];
@@ -345,18 +362,16 @@
         if (p.short) { h += '<p class="product-desc">' + esc(p.short) + '</p>'; }
         h += '<div class="product-price" data-base="' + p.price + '"><span id="price-value">' + money(p.price) + '</span> <span class="cur">TL</span>' + (p.compare > p.price ? '<s class="compare-price">' + money(p.compare) + ' TL</s>' : '') + '</div>';
         h += '<form id="product-form" method="post" action="' + B + '/sepet/ekle/"><input type="hidden" name="product_id" value="' + esc(p.id) + '"><input type="hidden" name="quantity" id="qty-input" value="1"><div class="form-errors" id="form-errors" role="alert" hidden></div>';
-        if (p.options.length) {
+        if (p.options.length || pv.kind !== 'none') {
             var step = 1;
             h += '<div class="customization-box" id="customization">';
+            if (pv.kind !== 'none') { h += '<section class="cust-section preview-sec"><div class="pv-box" id="product-preview"><div class="pv-head"><span>' + icon('eye', 18) + ' Canlı Önizleme</span><small>Seçimleriniz anında yansır</small></div><div class="pv-stage"></div><p class="pv-hint" hidden></p><div class="pv-cap"></div></div></section>'; }
             if (files.length) {
                 h += '<section class="cust-section"><h3 class="customization-title"><span class="step-no">' + (step++) + '</span> ' + (files.length > 1 ? 'Fotoğraflar' : 'Fotoğraf Yükle') + '</h3>' + files.map(function (x) {
                     var o = x.o, id = 'o' + x.i;
                     return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '">' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + '</span>' : '') +
                         '<div class="dropzone" data-dropzone><input type="file" id="opt-' + id + '" name="opt[' + id + ']" accept="image/jpeg,image/png,image/webp" ' + (o.required ? 'data-required="1" data-label="' + esc(o.name) + '"' : '') + ' hidden><div class="dropzone-empty">' + icon('image', 40) + '<div class="dropzone-text"><strong>' + esc(o.placeholder || 'Fotoğrafınızı seçin') + '</strong><small>JPG, PNG, WEBP • Maks. 10 MB' + (o.help ? ' • ' + esc(o.help) : '') + '</small><button type="button" class="btn btn-primary btn-sm" data-pick>' + icon('upload', 16) + ' Fotoğraf Seç</button></div></div><div class="dropzone-filled" hidden><img alt="Seçilen fotoğraf" class="dz-thumb"><div class="dz-meta"><strong class="dz-name"></strong><small class="dz-size"></small></div><button type="button" class="dz-remove" aria-label="Kaldır">' + icon('close', 16) + '</button></div></div></div>';
                 }).join('') + '</section>';
-            }
-            if (hasPrev) {
-                h += '<section class="cust-section"><h3 class="customization-title">' + (files.length ? '<span class="step-no">' + (step++) + '</span>' : icon('eye', 20)) + ' Önizleme</h3><div class="preview-box" id="live-preview" data-has-file="' + (files.length ? 1 : 0) + '">' + (main ? '<img class="preview-bg" src="' + esc(main) + '" alt="">' : '') + '<div class="preview-photo" hidden><img alt="Fotoğraf önizlemesi"></div><div class="preview-text" hidden></div><p class="preview-hint">' + (files.length ? 'Fotoğrafınızı yükledikten sonra ürününüz bu şekilde görünür.' : 'Seçimlerinizi yaptıkça önizleme güncellenir.') + '</p></div></section>';
             }
             if (others.length) {
                 h += '<section class="cust-section"><h3 class="customization-title">' + (files.length ? '<span class="step-no">' + (step++) + '</span>' : icon('pencil', 20)) + ' ' + (files.length ? 'Özelleştirme Seçenekleri' : 'Kişiselleştirme Seçenekleri') + '</h3>' + others.map(function (x) { return optionHTML(x.o, x.i, p); }).join('') + '</section>';
@@ -406,6 +421,155 @@
         });
     }
 
+    /* ---------- Canlı önizleme ---------- */
+    var FONT = {}; (D.fonts || []).forEach(function (f) { FONT[f.id] = f; });
+    function fontFor(label) {
+        var l = String(label).toLocaleLowerCase('tr');
+        return /imza/.test(l) ? 'imza' : /el yaz/.test(l) ? 'elyazisi' : /minimal/.test(l) ? 'minimal' : /modern/.test(l) ? 'modern' : /zarif/.test(l) ? 'zarif' : /şık|sik/.test(l) ? 'sik' : /görkem|gorkem/.test(l) ? 'gorkemli' : 'klasik';
+    }
+    function roleOf(o) {
+        if (o.role) { return o.role; }
+        if (o.type === 'select' && /yazı tipi|yazi tipi|font/i.test(o.name)) { return 'font'; }
+        if (o.type === 'color') { return /taş|tas/i.test(o.name) ? 'stone' : 'metal'; }
+        return '';
+    }
+    function previewCfg(p) {
+        if (p.preview && p.preview.kind) { return p.preview; }
+        var t = p.options.map(function (o) { return o.type; });
+        if (t.indexOf('file') > -1) { return { kind: 'photo', shape: 'round' }; }
+        if (t.indexOf('text') > -1 || t.indexOf('date') > -1) { return { kind: 'text', shape: t.indexOf('date') > -1 && t.indexOf('text') === -1 ? 'bar' : 'necklace' }; }
+        if (p.options.some(function (o) { return roleOf(o) === 'stone'; })) { return { kind: 'stones', shape: 'beads' }; }
+        return { kind: 'none', shape: '' };
+    }
+    function rgb(h) { h = String(h || '#c9a227').replace('#', ''); if (h.length === 3) { h = h.replace(/(.)/g, '$1$1'); } var n = parseInt(h, 16); return isNaN(n) ? [201, 162, 39] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    function shade(h, a) { var c = rgb(h), t = a > 0 ? 255 : 0, k = Math.abs(a); return '#' + c.map(function (v) { var x = Math.round(v + (t - v) * k); return ('0' + x.toString(16)).slice(-2); }).join(''); }
+    function mgrad(id, h) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="' + shade(h, .55) + '"/><stop offset=".3" stop-color="' + shade(h, .12) + '"/><stop offset=".55" stop-color="' + h + '"/><stop offset=".8" stop-color="' + shade(h, -.28) + '"/><stop offset="1" stop-color="' + shade(h, -.1) + '"/></linearGradient>'; }
+    function bgrad(id, h) { return '<radialGradient id="' + id + '" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="' + shade(h, .6) + '"/><stop offset=".45" stop-color="' + h + '"/><stop offset="1" stop-color="' + shade(h, -.5) + '"/></radialGradient>'; }
+    function photoG(id, shapeSvg, x, y, w, h, photo, gray) {
+        var cx = x + w / 2, cy = y + h / 2, m = Math.min(w, h);
+        var inner = photo ? '<image href="' + esc(photo) + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"' + (gray ? ' filter="url(#gray)"' : '') + '/>'
+            : '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#ece4d6"/><circle cx="' + cx + '" cy="' + (cy - m * .1) + '" r="' + (m * .2) + '" fill="#cdbfa8"/><ellipse cx="' + cx + '" cy="' + (cy + m * .42) + '" rx="' + (m * .36) + '" ry="' + (m * .3) + '" fill="#cdbfa8"/>';
+        return '<clipPath id="' + id + '">' + shapeSvg + '</clipPath><g clip-path="url(#' + id + ')">' + inner + '</g>';
+    }
+    function chainV(x1, y1, x2, y2, bx, by, hexG) { // iki taraftan sarkan zincir
+        var s = 'fill="none" stroke="url(#mg)" stroke-width="3.2" stroke-dasharray="7 3" stroke-linecap="round"';
+        return '<path d="M' + x1 + ' ' + y1 + ' Q' + ((x1 + bx) / 2) + ' ' + by * .75 + ' ' + bx + ' ' + by + '" ' + s + '/><path d="M' + x2 + ' ' + y2 + ' Q' + ((x2 + bx) / 2) + ' ' + by * .75 + ' ' + bx + ' ' + by + '" ' + s + '/>';
+    }
+    function linksH(y, from, to, step, kind) {
+        var s = '';
+        for (var x = from; x < to; x += step) {
+            s += kind === 'ring' ? '<ellipse cx="' + x + '" cy="' + y + '" rx="' + (step * .78) + '" ry="7" fill="none" stroke="url(#mg)" stroke-width="3" transform="rotate(' + (((x - from) / step) % 2 ? 90 : 0) + ' ' + x + ' ' + y + ')"/>'
+                : '<rect x="' + x + '" y="' + (y - 14) + '" width="' + (step - 4) + '" height="28" rx="12" fill="none" stroke="url(#mg)" stroke-width="5"/>';
+        }
+        return s;
+    }
+    function drawPreview(cfg, st) {
+        var hex = st.hex || '#d4af37', sh = cfg.shape, k = cfg.kind, svg = '', hint = '';
+        var defs = mgrad('mg', hex) + '<filter id="ds" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#000" flood-opacity=".28"/></filter><filter id="gray"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="1.15" intercept="-.04"/><feFuncG type="linear" slope="1.15" intercept="-.04"/><feFuncB type="linear" slope="1.15" intercept="-.04"/></feComponentTransfer></filter>';
+        var fontCss = st.font ? st.font.css : "'Playfair Display',serif", up = st.font && st.font.upper;
+        var shown = (st.name || '').trim(), empty = !shown, label = empty ? (st.placeholder || 'İsminiz') : shown;
+        if (up) { label = label.toLocaleUpperCase('tr'); }
+        var tAttr = ' font-family="' + esc(fontCss) + '" text-anchor="middle" dominant-baseline="central"' + (up ? ' letter-spacing="3"' : '');
+        var op = empty ? ' opacity=".35"' : '';
+        var depth = Math.max(110, Math.min(190, 120 + (st.chain - 40) * 3.2));
+        if (k === 'text' && sh === 'necklace') {
+            var cy = depth * .5 - 2.5, ty = cy + 58;
+            svg = '<path d="M10 -5 Q200 ' + depth + ' 390 -5" fill="none" stroke="url(#mg)" stroke-width="3.4" stroke-dasharray="7 3" stroke-linecap="round" filter="url(#ds)"/>' +
+                '<text class="fit" data-max="330" x="200" y="' + ty + '" font-size="68"' + tAttr + ' fill="url(#mg)" stroke="' + shade(hex, -.45) + '" stroke-width=".7" filter="url(#ds)"' + op + '>' + esc(label) + '</text>';
+            hint = empty ? 'İsminizi yazın — kolyede bu şekilde görünür.' : '';
+        } else if (k === 'text' && (sh === 'plate' || sh === 'chainplate')) {
+            var pw = sh === 'plate' ? 250 : 196, ph = sh === 'plate' ? 86 : 70, px = 200 - pw / 2, py = 125 - ph / 2;
+            svg = '<g filter="url(#ds)">' + (sh === 'plate' ? linksH(125, -10, px - 6, 38, 'link') + linksH(125, px + pw + 6, 410, 38, 'link') : linksH(125, 0, px - 4, 17, 'ring') + linksH(125, px + pw + 14, 410, 17, 'ring')) +
+                '<rect x="' + px + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="10" fill="url(#mg)" stroke="' + shade(hex, -.4) + '" stroke-width="1"/><rect x="' + (px + 6) + '" y="' + (py + 6) + '" width="' + (pw - 12) + '" height="' + (ph - 12) + '" rx="6" fill="none" stroke="' + shade(hex, -.25) + '" stroke-width="1"/></g>' +
+                '<text class="fit" data-max="' + (pw - 40) + '" x="200" y="126.5" font-size="40"' + tAttr + ' fill="#fff" fill-opacity=".55"' + op + '>' + esc(label) + '</text>' +
+                '<text class="fit" data-max="' + (pw - 40) + '" x="200" y="125" font-size="40"' + tAttr + ' fill="' + shade(hex, -.62) + '"' + op + '>' + esc(label) + '</text>';
+            hint = empty ? 'İsminizi yazın — plakaya bu şekilde işlenir.' : '';
+        } else if (k === 'text' && sh === 'bar') {
+            var dt = st.date ? st.date.split('-').reverse().join('.') : '', dEmpty = !dt;
+            svg = chainV(110, -5, 290, -5, 200, 44) + '<g filter="url(#ds)"><circle cx="200" cy="44" r="7" fill="none" stroke="url(#mg)" stroke-width="3"/><rect x="170" y="52" width="60" height="190" rx="9" fill="url(#mg)" stroke="' + shade(hex, -.4) + '" stroke-width="1"/><rect x="176" y="58" width="48" height="178" rx="6" fill="none" stroke="' + shade(hex, -.25) + '"/></g>' +
+                '<g transform="rotate(-90 200 147)"><text class="fit" data-max="150" x="200" y="148.5" font-size="30" font-family="\'Playfair Display\',serif" text-anchor="middle" dominant-baseline="central" letter-spacing="2" fill="#fff" fill-opacity=".5"' + (dEmpty ? ' opacity=".35"' : '') + '>' + (dt || '14.07.2019') + '</text><text class="fit" data-max="150" x="200" y="147" font-size="30" font-family="\'Playfair Display\',serif" text-anchor="middle" dominant-baseline="central" letter-spacing="2" fill="' + shade(hex, -.62) + '"' + (dEmpty ? ' opacity=".35"' : '') + '>' + (dt || '14.07.2019') + '</text></g>';
+            hint = dEmpty ? 'Tarih seçin — plakada bu şekilde görünür.' : '';
+        } else if (k === 'photo' && (sh === 'round' || sh === 'heart')) {
+            var s = st.scale || 1, r = 70 * s, cy2 = 250 - (sh === 'round' ? r + 16 : 70 * s + 8), top = cy2 - (sh === 'round' ? r + 10 : 58 * s + 6);
+            svg = chainV(28, -5, 372, -5, 200, top, hex).replace(/url\(#mg\)/g, 'url(#mg)');
+            if (sh === 'round') {
+                svg += '<g filter="url(#ds)"><circle cx="200" cy="' + (top + 2) + '" r="6" fill="none" stroke="url(#mg)" stroke-width="3"/><circle cx="200" cy="' + cy2 + '" r="' + (r + 9) + '" fill="url(#mg)"/><circle cx="200" cy="' + cy2 + '" r="' + (r + 2) + '" fill="' + shade(hex, -.35) + '"/></g>' +
+                    photoG('pc', '<circle cx="200" cy="' + cy2 + '" r="' + r + '"/>', 200 - r, cy2 - r, r * 2, r * 2, st.photo, false) + '<circle cx="200" cy="' + cy2 + '" r="' + r + '" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="1"/>';
+            } else {
+                var H = 'M0 60 C-82 5 -78 -56 -36 -56 C-16 -56 0 -42 0 -28 C0 -42 16 -56 36 -56 C78 -56 82 5 0 60Z', T = 'translate(200 ' + cy2 + ') scale(' + (s * 1.02) + ')';
+                svg += '<g filter="url(#ds)"><circle cx="200" cy="' + (top + 2) + '" r="6" fill="none" stroke="url(#mg)" stroke-width="3"/><g transform="' + T + '"><path d="' + H + '" fill="url(#mg)" stroke="url(#mg)" stroke-width="16" stroke-linejoin="round"/><path d="' + H + '" fill="' + shade(hex, -.35) + '" stroke="' + shade(hex, -.35) + '" stroke-width="6" stroke-linejoin="round"/></g></g>' +
+                    '<g transform="' + T + '">' + photoG('ph', '<path d="' + H + '"/>', -90, -70, 180, 140, st.photo, false) + '</g>';
+            }
+            hint = st.photo ? '' : 'Fotoğrafınızı yükleyin — ürün üzerinde bu şekilde görünür.';
+        } else if (k === 'photo' && sh === 'locket') {
+            var rr = 62 * (st.scale || 1), cy3 = 138;
+            var glyph = st.glyph || '';
+            svg = chainV(30, -5, 370, -5, 200, 58, hex) + '<g filter="url(#ds)"><circle cx="200" cy="58" r="6" fill="none" stroke="url(#mg)" stroke-width="3"/><rect x="178" y="' + (cy3 - 14) + '" width="44" height="28" rx="6" fill="url(#mg)"/>' +
+                '<circle cx="' + (200 - rr - 8) + '" cy="' + cy3 + '" r="' + (rr + 8) + '" fill="url(#mg)"/><circle cx="' + (200 - rr - 8) + '" cy="' + cy3 + '" r="' + (rr - 2) + '" fill="none" stroke="' + shade(hex, -.3) + '" stroke-width="1.5"/>' +
+                '<circle cx="' + (200 + rr + 8) + '" cy="' + cy3 + '" r="' + (rr + 8) + '" fill="url(#mg)"/><circle cx="' + (200 + rr + 8) + '" cy="' + cy3 + '" r="' + (rr + 1) + '" fill="' + shade(hex, -.35) + '"/></g>' +
+                (glyph ? '<text x="' + (200 - rr - 8) + '" y="' + (cy3 + 2) + '" font-size="' + (rr * 1.05) + '" text-anchor="middle" dominant-baseline="central" fill="' + shade(hex, -.55) + '" font-family="serif">' + glyph + '</text>' : '') +
+                photoG('pl', '<circle cx="' + (200 + rr + 8) + '" cy="' + cy3 + '" r="' + (rr - 5) + '"/>', 200 + 8 - 5, cy3 - rr, rr * 2, rr * 2, st.photo, false);
+            hint = st.photo ? '' : 'Fotoğrafınızı yükleyin — kapağın içine yerleşir.';
+        } else if (k === 'photo' && sh === 'strap') {
+            var st1 = function (x, w) { return '<rect x="' + x + '" y="92" width="' + w + '" height="66" rx="6" fill="#2a2522"/><path d="M' + x + ' 99 H' + (x + w) + ' M' + x + ' 151 H' + (x + w) + '" stroke="#e8d7b5" stroke-opacity=".45" stroke-dasharray="4 3"/>'; };
+            svg = '<g filter="url(#ds)">' + st1(-10, 112) + st1(288, 122) + '<rect x="108" y="86" width="16" height="78" rx="3" fill="url(#mg)"/><rect x="276" y="86" width="16" height="78" rx="3" fill="url(#mg)"/><rect x="112" y="82" width="176" height="86" rx="9" fill="url(#mg)" stroke="' + shade(hex, -.4) + '"/></g>' +
+                photoG('ps', '<rect x="121" y="91" width="158" height="68" rx="4"/>', 121, 91, 158, 68, st.photo, true) + '<rect x="121" y="91" width="158" height="68" rx="4" fill="none" stroke="rgba(0,0,0,.25)"/>';
+            hint = st.photo ? '' : 'Fotoğrafınızı yükleyin — plakaya siyah-beyaz baskı yapılır.';
+        } else if (k === 'text' && sh === 'beads' || k === 'stones') {
+            var sc = st.stone || '#2b2b2b', N = 26, beads = '', rx = 128, ry = 74, cxx = 200, cyy = 100;
+            for (var i = 0; i < N; i++) { var th = Math.PI / 2 + (i + .5) * 2 * Math.PI / N; beads += '<circle cx="' + (cxx + rx * Math.cos(th)).toFixed(1) + '" cy="' + (cyy + ry * Math.sin(th)).toFixed(1) + '" r="13" fill="url(#bg)"/>'; }
+            var letters = k === 'text' ? (st.letters || '').trim() : '';
+            svg = '<g filter="url(#ds)">' + beads + '<rect x="190" y="182" width="20" height="14" rx="3" fill="url(#mg)"/><circle cx="200" cy="168" r="11" fill="url(#bg)"/>' +
+                '<path d="M192 196 L188 238 L212 238 L208 196Z" fill="' + shade(sc, -.2) + '"/><path d="M196 198 V238 M200 198 V238 M204 198 V238" stroke="' + shade(sc, .25) + '" stroke-opacity=".5"/><rect x="190" y="182" width="20" height="14" rx="3" fill="url(#mg)"/></g>' +
+                (letters ? '<text x="200" y="189.5" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="' + shade(hex, -.65) + '" font-family="\'Playfair Display\',serif">' + esc(letters.toLocaleUpperCase('tr')) + '</text>' : '');
+            if (k === 'text') { svg += '<text class="fit" data-max="150" x="200" y="100" font-size="36"' + tAttr + ' fill="url(#mg)" stroke="' + shade(hex, -.45) + '" stroke-width=".6" filter="url(#ds)"' + op + '>' + esc(label) + '</text>'; hint = empty ? 'İsminizi ve püskül harflerini yazın.' : ''; }
+            defs += bgrad('bg', sc);
+        }
+        return { svg: '<svg viewBox="0 0 400 250" role="img" aria-label="Canlı önizleme"><defs>' + defs + '</defs>' + svg + '</svg>', hint: hint };
+    }
+    function bindPreview(p) {
+        var box = $('#product-preview'), form = $('#product-form'); if (!box || !form) { return; }
+        var cfg = previewCfg(p), stage = $('.pv-stage', box), cap = $('.pv-cap', box), hintEl = $('.pv-hint', box);
+        var GLY = { 'Defne': '❧', 'Sonsuzluk': '∞', 'Kalp': '♥', 'Yıldız': '★', 'Hayat Ağacı': '✿', 'Düz': '' };
+        function state() {
+            var st = { chain: 45, scale: 1, hex: '#d4af37', placeholder: '' }, caps = [];
+            var texts = $$('.option-group[data-type=text] input', form);
+            if (texts[0]) { st.name = texts[0].value; st.placeholder = texts[0].placeholder.replace(/^Örn[.:]*\s*/i, ''); }
+            if (texts[1]) { st.letters = texts[1].value; }
+            var dt = $('.option-group[data-type=date] input', form); if (dt) { st.date = dt.value; }
+            var fi = $('.option-group[data-type=file] .dropzone-filled:not([hidden]) .dz-thumb', form); if (fi) { st.photo = fi.src; }
+            $$('.option-group', form).forEach(function (g) {
+                var r = $('input[type=radio]:checked', g); if (!r) { return; }
+                var lab = g.dataset.label || '', role = g.dataset.role, txt = r.dataset.text || '';
+                caps.push([lab, txt]);
+                if (role === 'metal') { st.hex = r.dataset.hex || st.hex; }
+                else if (role === 'stone') { st.stone = r.dataset.hex; if (cfg.kind === 'stones' || cfg.shape === 'beads') { st.hex = st.hex === '#d4af37' ? '#c9a227' : st.hex; } }
+                else if (role === 'font') { st.font = FONT[r.dataset.font] || FONT.klasik; }
+                else if (role === 'none') { }
+                else if (role === 'chain' || /zincir/i.test(lab)) { st.chain = parseInt(txt, 10) || 45; }
+                else if (role === 'size' || /çap|cap|ölçü/i.test(lab)) { st.scale = ({ 18: .86, 21: 1, 25: 1.15 })[parseInt(txt, 10)] || 1; }
+                else if (/kapak/i.test(lab)) { st.glyph = GLY[r.dataset.text.replace(/\s*\(.*$/, '')] || ''; }
+            });
+            if (cfg.shape === 'strap' && !$('.option-group[data-role=metal]', form)) { st.hex = '#c4c8ce'; }
+            st.caps = caps; return st;
+        }
+        function refresh() {
+            var st = state(), out = drawPreview(cfg, st);
+            stage.innerHTML = out.svg; hintEl.textContent = out.hint; hintEl.hidden = !out.hint;
+            $$('text.fit', stage).forEach(function (t) {
+                var max = parseFloat(t.dataset.max) || 300, fs = parseFloat(t.getAttribute('font-size')), w = 0;
+                try { w = t.getBBox().width; } catch (e) { }
+                if (w > max) { t.setAttribute('font-size', (fs * max / w).toFixed(1)); }
+            });
+            cap.innerHTML = st.caps.map(function (c) { return '<span><b>' + esc(c[0].replace(/\s*\(.*$/, '')) + ':</b> ' + esc(c[1]) + '</span>'; }).join('');
+            $$('[data-fontbtn]', form).forEach(function (s) { s.textContent = (st.name || '').trim() || s.dataset.fontbtn; });
+        }
+        form.addEventListener('input', refresh); form.addEventListener('change', refresh);
+        $$('[data-dropzone]', form).forEach(function (z) { new MutationObserver(refresh).observe(z, { attributes: true, subtree: true, attributeFilter: ['hidden', 'src'] }); });
+        if (document.fonts && document.fonts.ready) { document.fonts.ready.then(refresh); }
+        refresh();
+    }
+
     /* ---------- Başlat ---------- */
     function loadScript(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.body.appendChild(s); }); }
     function reveal() { document.documentElement.classList.remove('st-wait'); }
@@ -432,6 +596,7 @@
                 });
             });
         }
+        if (pageProduct) { try { bindPreview(pageProduct); } catch (e) { if (window.console) { console.error(e); } } }
         reveal();
     }).catch(reveal);
 })();
