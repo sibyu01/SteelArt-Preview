@@ -101,7 +101,7 @@
             postCart(productForm, submitter).then(function (res) {
                 if (res.ok) {
                     setCartCount(res.count);
-                    toast(res.message, { link: { href: '/SteelArt-Preview/sepet/', text: 'Sepete Git' } });
+                    toast(res.message, { link: { href: '/sepet', text: 'Sepete Git' } });
                 } else {
                     showFormErrors(res.errors || ['Ürün sepete eklenemedi.']);
                 }
@@ -118,7 +118,7 @@
             postCart(form).then(function (res) {
                 if (res.ok) {
                     setCartCount(res.count);
-                    toast(res.message, { link: { href: '/SteelArt-Preview/sepet/', text: 'Sepete Git' } });
+                    toast(res.message, { link: { href: '/sepet', text: 'Sepete Git' } });
                 } else {
                     toast((res.errors || ['Ürün eklenemedi.'])[0], { error: true });
                 }
