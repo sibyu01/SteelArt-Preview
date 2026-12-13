@@ -22,7 +22,7 @@
 
     /* ---------- Veri ---------- */
     var dtab = 'coupons', S = null, cur = null, curNew = false, dirty = false, tab = 'home', q = { s: '', st: '' };
-    var KEYS = ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'settings', 'cms', 'pages', 'texts', 'imgs', 'discounts'];
+    var KEYS = ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'settings', 'cms', 'pages', 'texts', 'imgs', 'discounts', 'reviews'];
     function idb() {
         return new Promise(function (ok, no) {
             var r = indexedDB.open('steelart-preview-db', 1);
@@ -133,6 +133,8 @@
             if (!p.preview) { p.preview = { kind: 'none', shape: '' }; }
             var PV = [['text|necklace', 'Kolye — isim (zincir üzerinde)'], ['text|bar', 'Kolye — tarih plakası (dikey)'], ['photo|round', 'Kolye — yuvarlak fotoğraf'], ['photo|heart', 'Kolye — kalp fotoğraf'], ['photo|locket', 'Kolye — kapaklı fotoğraf'], ['text|plate', 'Bileklik — isim plakası'], ['text|chainplate', 'Zincir bileklik — isim plakası'], ['photo|strap', 'Bileklik — deri kayış + fotoğraf'], ['text|beads', 'Tesbih — isimli'], ['stones|beads', 'Tesbih — taş rengi'], ['none|', 'Önizleme yok']], pk = p.preview.kind + '|' + (p.preview.shape || '');
             h += '<div class="card"><h2>Canlı önizleme</h2><p class="sub">Ürün sayfasında müşterinin seçimlerini anında gösteren çizim. Her üründe kişiselleştirme kutusunun en üstünde yer alır.</p><label class="f"><span>Önizleme türü</span><select data-pv="1">' + PV.map(function (x) { return '<option value="' + x[0] + '"' + (pk === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div>';
+            if (!p.ty) { p.ty = { barcode: '', modelCode: '', stockCode: '', contentId: '', url: '', variants: [] }; }
+            h += '<div class="card"><h2>Trendyol bağlantısı</h2><p class="sub">Trendyol ile fiyat/stok eşleştirmesi ve yorumların bu ürüne bağlanması için kullanılır.</p><div class="grid2">' + fld('Barkod', 'cur.ty.barcode') + fld('Model kodu', 'cur.ty.modelCode') + fld('İçerik ID', 'cur.ty.contentId') + fld('Stok kodu', 'cur.ty.stockCode') + '</div>' + fld('Trendyol ürün linki', 'cur.ty.url', { ph: 'https://www.trendyol.com/...' }) + (p.ty.variants.length > 1 ? '<h3 style="font-size:14px;margin:10px 0 6px">Varyantlar (Trendyol)</h3><table class="t"><thead><tr><th>Barkod</th><th>Varyant</th><th>Stok</th><th>Fiyat</th></tr></thead><tbody>' + p.ty.variants.map(function (v, j) { var V = 'cur.ty.variants.' + j; return '<tr><td>' + esc(v.barcode) + '</td><td>' + esc(v.label) + '</td><td><input type="number" style="width:80px" data-b="' + V + '.stock" data-num="1" value="' + v.stock + '"></td><td><input type="number" step="0.01" style="width:100px" data-b="' + V + '.price" data-num="1" value="' + v.price + '"></td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
             h += '<div class="card"><h2>Ürün sayfası içeriği</h2>' + fld('Özellik maddeleri', 'cur.features', { type: 'area', lines: 1, rows: 5, hint: 'Her satır bir madde. Açıklama sekmesinde ✓ işaretli liste olarak görünür.' }) +
                 fld('Öne çıkan ikonlar', 'cur.highlights', { type: 'area', lines: 1, rows: 4, hint: 'Her satır: <b>ikon|Yazı</b> — örn. <b>shield|Paslanmaz Çelik</b>. İkonlar: gem, shield, drop, gift, truck, leaf, image, tag' }) +
                 fld('"Özellikler" sekmesi', 'cur.tabFeatures', { type: 'area', lines: 1, rows: 3, hint: 'Boş bırakılırsa sekme gizlenir.' }) + '<div class="grid2">' + fld('"Kargo & Teslimat" sekmesi', 'cur.tabShipping', { type: 'area', lines: 1, rows: 3 }) + fld('"İade & Değişim" sekmesi', 'cur.tabReturn', { type: 'area', lines: 1, rows: 3 }) + '</div>' + fld('Stok notu', 'cur.stockNote', { ph: 'Aynı gün kargoya verilir.' }) + '</div>';
@@ -157,7 +159,7 @@
                 h += '<div class="card"><h2>Ana banner (hero)</h2>' + fld('Üst etiket', 'S.cms.heroBadge') + fld('Başlık', 'S.cms.heroTitle', { type: 'area', rows: 2, hint: 'Satır sonu yeni satır olarak görünür.' }) + fld('Açıklama', 'S.cms.heroDesc', { type: 'area', rows: 3 }) + '<div class="grid2">' + fld('Buton yazısı', 'S.cms.heroBtn') + fld('Buton bağlantısı', 'S.cms.heroLink', { ph: '/urunler/' }) + '</div>' + imgField('Banner görseli', 'S.cms.heroImage', 'Önerilen: yatay, en az 1000 px genişlik.') + '</div>';
                 h += '<div class="card"><h2>Güven şeridi</h2>' + c.trust.map(function (t, i) { return '<div class="grid2">' + fld('Başlık ' + (i + 1), 'S.cms.trust.' + i + '.title') + fld('Açıklama ' + (i + 1), 'S.cms.trust.' + i + '.desc') + '</div>'; }).join('') + '</div>';
                 h += '<div class="card"><h2>Ana sayfa bölümleri</h2><p class="sub">Kapatılan bölüm ana sayfada görünmez.</p>' + [['hero', 'Ana banner'], ['cats', 'Kategoriler'], ['trust', 'Güven şeridi'], ['best', 'Öne çıkan ürünler'], ['banners', 'Kampanya bannerları'], ['reviews', 'Müşteri yorumları']].map(function (x) { return '<label class="chk"><input type="checkbox" data-b="S.cms.hide.' + x[0] + '" data-bool="1"' + (c.hide[x[0]] ? ' checked' : '') + '> ' + x[1] + ' bölümünü <b>gizle</b></label>'; }).join('') + '</div>';
-                h += '<div class="card"><h2>Müşteri yorumları</h2>' + fld('Bölüm başlığı', 'S.cms.reviewsTitle') + '<p class="sub">Yalnızca gerçek müşteri yorumlarını ekleyin.</p>' + c.reviews.map(function (r, i) { return '<div class="opt" style="padding:12px;margin-bottom:8px"><div class="grid2">' + fld('İsim', 'S.cms.reviews.' + i + '.name') + '<label class="f"><span>Yıldız</span><select data-b="S.cms.reviews.' + i + '.stars" data-num="1">' + [5, 4, 3, 2, 1].map(function (n) { return '<option value="' + n + '"' + (r.stars === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div>' + fld('Yorum', 'S.cms.reviews.' + i + '.text', { type: 'area', rows: 2 }) + '<button class="btn sm dng" data-a="rdel" data-i="' + i + '">Yorumu sil</button></div>'; }).join('') + '<button class="btn sm" data-a="radd">+ Yorum ekle</button></div>';
+                h += '<div class="card"><h2>Müşteri yorumları</h2>' + fld('Bölüm başlığı', 'S.cms.reviewsTitle') + '<p class="sub">Bu bölümde, Yorumlar sayfasında "Ana sayfada" işaretli gerçek yorumlar (en yüksek puanlı 3 tanesi) gösterilir. Yorum yoksa bölüm gizlenir. <a href="#/reviews">Yorumları yönet</a></p></div>';
                 h += '<div class="card"><h2>Ürün bölümü</h2>' + fld('Bölüm başlığı', 'S.cms.bestTitle', { hint: 'Ürünler "Ana sayfada öne çıkar" işaretli olanlardan seçilir.' }) + '</div>';
                 [1, 2].forEach(function (n) { h += '<div class="card"><h2>Kampanya banner ' + n + '</h2>' + fld('Başlık', 'S.cms.banner' + n + 'Title') + fld('Açıklama', 'S.cms.banner' + n + 'Text', { type: 'area', rows: 2 }) + '<div class="grid2">' + fld('Buton yazısı', 'S.cms.banner' + n + 'Btn') + fld('Buton bağlantısı', 'S.cms.banner' + n + 'Link') + '</div>' + imgField('Arka plan görseli (isteğe bağlı)', 'S.cms.banner' + n + 'Image') + '</div>'; });
             } else if (tab === 'list') {
@@ -209,9 +211,11 @@
             }
             return h + '</div>';
         },
+        trendyol: function () { return '<div class="wrap narrow"><div class="head"><h1>Trendyol aktarımı</h1></div><div id="ty-body"></div></div>'; },
+        reviews: function () { return '<div class="wrap"><div class="head"><h1>Yorumlar</h1><span class="sp"></span><a class="btn pri" href="#/trendyol">Trendyol\'dan aktar</a></div><div class="note">Sitede yalnızca burada listelenen gerçek yorumlar gösterilir. Ürünün puanı ve yorum sayısı bu yorumlardan hesaplanır.</div><div class="card" style="padding:0"><div id="rv-body" style="padding:12px"></div></div></div>'; },
         editor: function () {
             var opt = function (v, l, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(l) + '</option>'; };
-            var pg = '<optgroup label="Sayfalar">' + opt('/', 'Ana sayfa') + opt('/urunler/', 'Ürünler (liste)') + opt('/sepet/', 'Sepet ve sipariş formu') + '</optgroup><optgroup label="Hakkımızda, İletişim, Bilgi">' + S.pages.map(function (x) { return opt(x.path.indexOf('?') > -1 ? x.path : x.path + '/', x.menuTitle || x.title); }).join('') + '</optgroup><optgroup label="Ürün sayfaları">' + S.products.map(function (x) { return opt('/urun/' + x.id + '/', x.name); }).join('') + '</optgroup>';
+            var pg = '<optgroup label="Sayfalar">' + opt('/', 'Ana sayfa') + opt('/urunler/', 'Ürünler (liste)') + opt('/sepet/', 'Sepet ve sipariş formu') + '</optgroup><optgroup label="Hakkımızda, İletişim, Bilgi">' + S.pages.map(function (x) { return opt(x.path.indexOf('?') > -1 ? x.path : x.path + '/', x.menuTitle || x.title); }).join('') + '</optgroup><optgroup label="Ürün sayfaları">' + S.products.map(function (x) { return opt(window.STORE.products.some(function (d) { return d.id === x.id; }) ? '/urun/' + x.id + '/' : '/urun/?s=' + x.id, x.name); }).join('') + '</optgroup>';
             return '<div class="wrap" style="max-width:none"><div class="head"><h1>Görsel düzenleyici</h1><span class="sp"></span><div class="edbar"><select id="ed-page">' + pg + '</select><div class="seg"><button type="button" id="ed-d" class="on">Bilgisayar</button><button type="button" id="ed-m">Telefon</button></div></div></div>' +
                 '<div class="note">Sayfayı seçin, <b>değiştirmek istediğiniz yazıya veya görsele tıklayın</b>, sağdan düzenleyip Uygula\'ya basın. Değişiklikler anında kaydedilir. Menü, banner, ürün ve fiyatlar için ilgili bölümleri de kullanabilirsiniz.</div>' +
                 '<div class="edgrid"><div class="edframe" id="ed-wrap"><iframe id="ed-fr" title="Site önizlemesi"></iframe></div><aside class="edside"><div class="card" id="ed-ins"></div><div class="card" id="ed-list"></div></aside></div></div>';
@@ -265,7 +269,7 @@
     }
 
     /* ---------- Çizim ---------- */
-    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
+    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
     function shell() {
         $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
             '<nav class="side" id="side">' + NAV.map(function (n) { return '<a href="' + n[0] + '" data-nav="' + n[0] + '">' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
@@ -281,11 +285,11 @@
         else if ((m = h.match(/^#\/products\/(.+)$/))) { cur = S.products.filter(function (p) { return p.id === decodeURIComponent(m[1]); })[0]; view = cur ? 'product' : 'products'; }
         else if (h.indexOf('#/products') === 0) { view = 'products'; }
         else if (h.indexOf('#/cats') === 0) { view = 'cats'; } else if (h.indexOf('#/pages') === 0) { view = 'pages'; }
-        else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
+        else if (h.indexOf('#/trendyol') === 0) { view = 'trendyol'; } else if (h.indexOf('#/reviews') === 0) { view = 'reviews'; } else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
         renderMain(view); window.scrollTo(0, 0);
     }
     var curView = 'dash';
-    function renderMain(view) { curView = view || curView; var y = window.scrollY; $('#main').innerHTML = routes[curView](); window.scrollTo(0, y); if (curView === 'editor') { initEditor(); } }
+    function renderMain(view) { curView = view || curView; var y = window.scrollY; $('#main').innerHTML = routes[curView](); window.scrollTo(0, y); if (curView === 'editor') { initEditor(); } else if (curView === 'trendyol') { initTy(); } else if (curView === 'reviews') { initReviews(); } }
     function blank() {
         return { id: '', name: '', category: '', price: 0, compare: 0, stock: 10, active: true, featured: false, rc: 0, rating: 0, badge: 'Kişiye Özel Tasarım', cardBadge: '', short: '', description: '', images: [], stockNote: '', features: [], highlights: ['gem|Kişiye Özel', 'shield|Paslanmaz Çelik', 'gift|Hediye Kutusu', 'truck|Hızlı Kargo'], tabFeatures: [], tabShipping: [], tabReturn: [], options: [] };
     }
@@ -446,6 +450,221 @@
         $('#ed-d').onclick = function () { wrap.classList.remove('mob'); fit(); $('#ed-d').classList.add('on'); $('#ed-m').classList.remove('on'); };
         $('#ed-m').onclick = function () { wrap.classList.add('mob'); fit(); $('#ed-m').classList.add('on'); $('#ed-d').classList.remove('on'); };
         showEmpty(); renderList(); fit(); load();
+    }
+
+
+    /* ---------- Trendyol: Excel/CSV aktarma, yorumlar, fiyat-stok dosyası ---------- */
+    var ty = { tab: 'products', rows: null, file: '', kind: '', info: '', result: '', map: {}, mode: 'stock', sel: {}, mask: true, source: 'trendyol', onlyText: true, fallback: '' };
+    function norm(h) { return String(h == null ? '' : h).toLocaleLowerCase('tr').replace(/[^a-z0-9ğüşıöç]/g, ''); }
+    function parseCSV(t) {
+        t = t.replace(/^﻿/, ''); var first = t.split(/\r?\n/)[0] || '', d = [';', '\t', ','].sort(function (a, b) { return first.split(b).length - first.split(a).length; })[0];
+        var rows = [], row = [], cell = '', q = false;
+        for (var i = 0; i < t.length; i++) {
+            var c = t[i];
+            if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else { q = false; } } else { cell += c; } }
+            else if (c === '"') { q = true; } else if (c === d) { row.push(cell); cell = ''; } else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else if (c !== '\r') { cell += c; }
+        }
+        if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+        rows = rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
+        var hd = (rows.shift() || []).map(function (x) { return String(x).trim(); });
+        return rows.map(function (r) { var o = {}; hd.forEach(function (h, i) { o[h || 'Sütun' + (i + 1)] = r[i] == null ? '' : r[i]; }); return o; });
+    }
+    function loadXLSX() {
+        if (window.XLSX) { return Promise.resolve(); }
+        return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = function () { rej(new Error('Excel okuyucu yüklenemedi. İnternet bağlantınızı kontrol edin veya dosyayı CSV olarak kaydedip yükleyin.')); }; document.head.appendChild(s); });
+    }
+    function readTable(file) {
+        return new Promise(function (res, rej) {
+            var fr = new FileReader();
+            if (/\.(csv|tsv|txt)$/i.test(file.name)) { fr.onload = function () { res(parseCSV(fr.result)); }; fr.readAsText(file, 'utf-8'); }
+            else if (/\.json$/i.test(file.name)) { fr.onload = function () { try { var j = JSON.parse(fr.result); res(Array.isArray(j) ? j : (j.content || j.reviews || j.data || [])); } catch (e) { rej(new Error('JSON okunamadı.')); } }; fr.readAsText(file, 'utf-8'); }
+            else { fr.onload = function () { loadXLSX().then(function () { var wb = XLSX.read(fr.result, { type: 'array' }); res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })); }).catch(rej); }; fr.readAsArrayBuffer(file); }
+        });
+    }
+    function colFinder(rows) {
+        var keys = rows.length ? Object.keys(rows[0]) : [], nk = keys.map(norm);
+        return function (tests, ex) { for (var t = 0; t < tests.length; t++) { for (var i = 0; i < keys.length; i++) { if ((nk[i] === tests[t] || (tests[t].length > 4 && nk[i].indexOf(tests[t]) > -1)) && !(ex && ex.test(nk[i]))) { return keys[i]; } } } return null; };
+    };
+    function num(v) { if (typeof v === 'number') { return v; } var s = String(v == null ? '' : v).replace(/[^\d.,-]/g, ''); if (s.indexOf(',') > -1) { s = s.replace(/\./g, '').replace(',', '.'); } return parseFloat(s) || 0; }
+    function strip(h) { return String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim(); }
+    function imgUrl(u) { u = String(u || '').trim(); if (!u) { return ''; } if (/^https?:/.test(u)) { return u; } if (u.charAt(0) === '/') { return 'https://cdn.dsmcdn.com' + u; } return ''; }
+    function guessCat(txt) { txt = norm(txt); var m = { kolye: 'kolyeler', bileklik: 'bileklikler', tesbih: 'tesbihler', set: 'hediye-setleri' }; for (var k in m) { if (txt.indexOf(k) > -1 && S.cats.some(function (c) { return c.slug === m[k]; })) { return m[k]; } } return S.cats.length ? S.cats[0].slug : ''; }
+
+    function groupProducts(rows) {
+        var f = colFinder(rows), C = {
+            barcode: f(['barkod', 'barcode']), model: f(['modelkodu', 'productmainid', 'modelcode', 'ürünanakodu', 'anakod']), stockCode: f(['stokkodu', 'stockcode']), name: f(['ürünadı', 'urunadi', 'ürünismi', 'başlık', 'baslik', 'title', 'productname']),
+            desc: f(['ürünaçıklaması', 'urunaciklamasi', 'açıklama', 'aciklama', 'description']), list: f(['piyasasatışfiyatı', 'piyasasatisfiyati', 'listprice', 'listefiyat', 'piyasa']), sale: f(['trendyoldasatılacakfiyat', 'trendyoldasatilacakfiyat', 'saleprice', 'satışfiyatı', 'satisfiyati', 'fiyat'], /piyasa|list/),
+            stock: f(['ürünstokadedi', 'stokadedi', 'quantity', 'stok', 'adet']), cat: f(['kategori', 'categoryname']), color: f(['renk', 'color']), size: f(['beden', 'size']), url: f(['ürünlinki', 'urunlinki', 'productunurl', 'producturl', 'url', 'link']), cid: f(['içerikid', 'contentid', 'productcontentid'])
+        };
+        var imgCols = rows.length ? Object.keys(rows[0]).filter(function (k) { return /^(görsel|gorsel|image|resim|fotoğraf|foto)/.test(norm(k)) || norm(k) === 'images'; }) : [];
+        var g = {}, order = [];
+        rows.forEach(function (r) {
+            var key = (C.model && String(r[C.model]).trim()) || (C.barcode && String(r[C.barcode]).trim()) || (C.name && String(r[C.name]).trim()); if (!key) { return; }
+            var o = g[key]; if (!o) { o = g[key] = { key: key, name: C.name ? String(r[C.name]).trim() : key, desc: C.desc ? strip(r[C.desc]) : '', cat: C.cat ? String(r[C.cat]) : '', images: [], variants: [], url: C.url ? String(r[C.url]).trim() : '', cid: C.cid ? String(r[C.cid]).trim() : '', model: C.model ? String(r[C.model]).trim() : '', stockCode: C.stockCode ? String(r[C.stockCode]).trim() : '' }; order.push(key); }
+            imgCols.forEach(function (k) { String(r[k]).split(/[\s,|]+/).forEach(function (u) { u = imgUrl(u); if (u && o.images.indexOf(u) < 0) { o.images.push(u); } }); });
+            var lab = [C.color && r[C.color], C.size && r[C.size]].filter(function (x) { return x && String(x).trim(); }).join(' / ');
+            if (C.name) { o.names = o.names || []; o.names.push(String(r[C.name]).trim()); }
+            o.variants.push({ barcode: C.barcode ? String(r[C.barcode]).trim() : '', label: lab, stock: C.stock ? Math.max(0, Math.round(num(r[C.stock]))) : 0, price: C.sale ? num(r[C.sale]) : 0, list: C.list ? num(r[C.list]) : 0 });
+        });
+        order.forEach(function (k) {
+            var o = g[k]; if (o.variants.length > 1 && o.names && o.names.length > 1) {
+                var w = o.names[0].split(/\s+/), i = 0; while (i < w.length && o.names.every(function (n) { return n.split(/\s+/)[i] === w[i]; })) { i++; }
+                if (i >= 2) { o.name = w.slice(0, i).join(' '); }
+            }
+        });
+        return { list: order.map(function (k) { return g[k]; }), found: C };
+    }
+    function findExisting(g) {
+        return S.products.filter(function (p) {
+            var t = p.ty || {}, bc = [t.barcode].concat((t.variants || []).map(function (v) { return v.barcode; })).filter(Boolean);
+            return (g.cid && t.contentId === g.cid) || (g.model && t.modelCode === g.model) || g.variants.some(function (v) { return v.barcode && bc.indexOf(v.barcode) > -1; });
+        })[0];
+    }
+    function applyImport() {
+        var made = 0, upd = 0, skip = 0;
+        ty.groups.forEach(function (g, gi) {
+            if (!ty.sel[gi]) { skip++; return; }
+            var ex = findExisting(g), vs = g.variants, minP = Math.min.apply(null, vs.map(function (v) { return v.price || Infinity; })); if (!isFinite(minP)) { minP = 0; }
+            var maxL = Math.max.apply(null, vs.map(function (v) { return v.list || 0; })), stock = vs.reduce(function (a, v) { return a + v.stock; }, 0);
+            var tyd = { barcode: vs.length === 1 ? vs[0].barcode : '', modelCode: g.model, stockCode: g.stockCode, contentId: g.cid, url: g.url, variants: vs.map(function (v) { return { barcode: v.barcode, label: v.label, stock: v.stock, price: v.price }; }) };
+            if (ex) {
+                if (ty.mode === 'skip') { skip++; return; }
+                ex.price = minP || ex.price; ex.compare = maxL > (minP || 0) ? maxL : 0; ex.stock = stock;
+                ex.ty = Object.assign(ex.ty || {}, tyd);
+                if (ty.mode === 'all') { ex.name = g.name || ex.name; if (g.desc) { ex.description = g.desc; ex.short = g.desc.split('\n')[0].slice(0, 160); } if (g.images.length) { ex.images = g.images; } }
+                upd++; return;
+            }
+            var p = blank(); var base = slugify(g.name || g.key), id = base || 'urun', n = 2; while (S.products.some(function (x) { return x.id === id; })) { id = base + '-' + n++; }
+            p.id = id; p.name = g.name; p.category = ty.map[g.cat] || guessCat(g.cat + ' ' + g.name); p.price = minP; p.compare = maxL > minP ? maxL : 0; p.stock = stock; p.images = g.images; p.description = g.desc; p.short = g.desc.split('\n')[0].slice(0, 160); p.badge = ''; p.highlights = []; p.ty = tyd; p.preview = { kind: 'none', shape: '' };
+            var labs = vs.filter(function (v) { return v.label; });
+            if (labs.length > 1) { p.options.push({ name: 'Seçenek', type: 'select', required: true, placeholder: '', maxLength: 0, help: '', role: 'none', values: labs.map(function (v) { return { label: v.label, sub: '', price: Math.round((v.price - minP) * 100) / 100, hex: '' }; }) }); }
+            S.products.unshift(p); made++;
+        });
+        persist().then(function () { unmark(); ty.result = made + ' yeni ürün eklendi, ' + upd + ' ürün güncellendi' + (skip ? ', ' + skip + ' atlandı' : '') + '. Mağazada görünür.'; ty.rows = null; ty.groups = null; drawTy(); });
+    }
+    function maskName(n) { n = String(n || '').trim(); if (!n) { return 'Trendyol Müşterisi'; } if (n.indexOf('*') > -1) { return n; } return n.split(/\s+/).map(function (w) { return w.charAt(0).toLocaleUpperCase('tr') + '***'; }).join(' '); }
+    function reviewRows(rows) {
+        var f = colFinder(rows), C = {
+            barcode: f(['barkod', 'barcode']), model: f(['modelkodu', 'productmainid']), cid: f(['içerikid', 'contentid', 'productcontentid', 'ürünid']), pname: f(['ürünadı', 'urunadi', 'productname', 'ürün', 'urun', 'başlık']),
+            text: f(['yorummetni', 'yorum', 'comment', 'değerlendirmemetni', 'review', 'metin', 'içerik'], /id$/), stars: f(['puan', 'rate', 'rating', 'yıldız', 'yildiz', 'star']), date: f(['yorumtarihi', 'tarih', 'date', 'createddate', 'lastmodifieddate']), user: f(['kullanıcıadı', 'kullanıcı', 'kullanici', 'müşteri', 'musteri', 'username', 'isim', 'ad']), id: f(['yorumid', 'reviewid', 'id'])
+        };
+        var out = [];
+        rows.forEach(function (r) {
+            var text = C.text ? String(r[C.text]).trim() : ''; if (ty.onlyText && !text) { return; }
+            var st = Math.max(1, Math.min(5, Math.round(num(C.stars ? r[C.stars] : 5)) || 5)), pid = '', bc = C.barcode ? String(r[C.barcode]).trim() : '', md = C.model ? String(r[C.model]).trim() : '', cid = C.cid ? String(r[C.cid]).trim() : '', pn = C.pname ? norm(r[C.pname]) : '';
+            var pr = S.products.filter(function (p) { var t = p.ty || {}, bcs = [t.barcode].concat((t.variants || []).map(function (v) { return v.barcode; })); return (bc && bcs.indexOf(bc) > -1) || (md && t.modelCode === md) || (cid && t.contentId === cid) || (pn && (norm(p.name) === pn || (pn.length > 12 && (norm(p.name).indexOf(pn) > -1 || pn.indexOf(norm(p.name)) > -1)))); })[0];
+            var d = C.date ? r[C.date] : ''; if (typeof d === 'number') { d = new Date(Math.round((d - 25569) * 86400000)).toISOString().slice(0, 10); } else { var m = String(d).match(/(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/); d = m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : (String(d).match(/^\d{4}-\d{2}-\d{2}/) || [''])[0]; }
+            var nm = C.user ? String(r[C.user]) : '';
+            out.push({ pid: pr ? pr.id : '', matched: !!pr, name: ty.mask ? maskName(nm) : (nm || 'Müşteri'), stars: st, text: text, date: d, rid: C.id ? String(r[C.id]) : '' });
+        });
+        return out;
+    }
+    function applyReviews() {
+        var add = 0, dup = 0, miss = 0, have = {}; S.reviews.forEach(function (r) { have[r.id] = 1; });
+        ty.rv.forEach(function (r) {
+            var pid = r.pid || ty.fallback; if (!pid) { miss++; return; }
+            var hs = (pid + '|' + r.name + '|' + r.date + '|' + r.text).split('').reduce(function (h, c) { return (h * 31 + c.charCodeAt(0)) | 0; }, 7), id = ty.source + ':' + (r.rid || ('h' + hs));
+            if (have[id]) { dup++; return; } have[id] = 1;
+            S.reviews.push({ id: id, pid: pid, name: r.name, stars: r.stars, text: r.text, date: r.date, source: ty.source, home: true }); add++;
+        });
+        persist().then(function () { unmark(); ty.result = add + ' yorum eklendi' + (dup ? ', ' + dup + ' tanesi zaten vardı' : '') + (miss ? ', ' + miss + ' tanesi bir ürünle eşleşmediği için atlandı' : '') + '.'; ty.rv = null; ty.rows = null; drawTy(); });
+    }
+    function exportRows() {
+        var out = [], skipped = 0;
+        S.products.forEach(function (p) {
+            var t = p.ty || {}, vs = t.variants || [];
+            if (vs.length > 1) { vs.forEach(function (v) { if (v.barcode) { out.push([v.barcode, t.stockCode || '', p.name + (v.label ? ' - ' + v.label : ''), v.stock, p.compare || '', v.price]); } }); }
+            else if (t.barcode || (vs[0] && vs[0].barcode)) { out.push([t.barcode || vs[0].barcode, t.stockCode || '', p.name, p.active ? p.stock : 0, p.compare || '', p.price]); }
+            else { skipped++; }
+        });
+        return { rows: out, skipped: skipped };
+    }
+    function download(name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    function csvCell(v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+
+    function drawTy() {
+        var el = $('#ty-body'); if (!el) { return; }
+        var tabs = [['products', 'Ürünleri aktar'], ['reviews', 'Yorumları aktar'], ['export', 'Fiyat ve stok dosyası'], ['api', 'API (Finsate)']];
+        var h = '<div class="tabs">' + tabs.map(function (t) { return '<a data-tytab="' + t[0] + '" class="' + (ty.tab === t[0] ? 'on' : '') + '">' + t[1] + '</a>'; }).join('') + '</div>';
+        if (ty.result) { h += '<div class="note" style="background:#e6f6ec;border-color:#b9e3c8;color:#17673a"><b>Tamam.</b> ' + esc(ty.result) + '</div>'; }
+        if (ty.err) { h += '<div class="note" style="background:#fde8e6;border-color:#f3b8b2;color:#8f1d12">' + esc(ty.err) + '</div>'; }
+        var drop = function (id, label, hint) { return '<div class="card"><h2>' + label + '</h2><p class="sub">' + hint + '</p><label class="btn pri" style="cursor:pointer">Dosya seç (.xlsx, .csv, .json)<input type="file" id="' + id + '" accept=".xlsx,.xls,.csv,.tsv,.txt,.json" hidden></label>' + (ty.file ? ' <span class="sub">' + esc(ty.file) + '</span>' : '') + '</div>'; };
+        if (ty.tab === 'products') {
+            h += drop('ty-file', 'Trendyol ürün listesi', 'Trendyol satıcı panelinde <b>Ürünlerim</b> sayfasından ürün listesini Excel olarak dışa aktarın ve buraya yükleyin. Sütunlar (barkod, ürün adı, fiyat, stok, görseller…) otomatik tanınır. Aynı model koduna sahip varyantlar tek ürün olur.');
+            if (ty.groups) {
+                var cats = {}; ty.groups.forEach(function (g) { cats[g.cat] = 1; });
+                h += '<div class="card"><h2>' + ty.groups.length + ' ürün bulundu</h2><div class="grid2"><label class="f"><span>Sitede zaten varsa</span><select id="ty-mode"><option value="stock"' + (ty.mode === 'stock' ? ' selected' : '') + '>Sadece fiyat ve stoğu güncelle</option><option value="all"' + (ty.mode === 'all' ? ' selected' : '') + '>Ad, açıklama, görseller, fiyat ve stoğu güncelle</option><option value="skip"' + (ty.mode === 'skip' ? ' selected' : '') + '>Atla</option></select></label></div>';
+                var ck = Object.keys(cats).filter(Boolean);
+                if (ck.length) { h += '<h3 style="font-size:14px;margin:14px 0 6px">Kategori eşleştirme</h3><div class="grid2">' + ck.map(function (c) { return '<label class="f"><span>' + esc(c) + '</span><select data-tycat="' + esc(c) + '">' + S.cats.map(function (x) { return '<option value="' + esc(x.slug) + '"' + ((ty.map[c] || guessCat(c)) === x.slug ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>'; }
+                h += '<table class="t" style="margin-top:14px"><thead><tr><th style="width:30px"><input type="checkbox" id="ty-all" checked></th><th>Ürün</th><th>Fiyat</th><th>Stok</th><th>Varyant</th><th>Durum</th></tr></thead><tbody>' + ty.groups.map(function (g, i) {
+                    var ex = findExisting(g), pr = g.variants.map(function (v) { return v.price; }).filter(Boolean), mn = pr.length ? Math.min.apply(null, pr) : 0;
+                    return '<tr><td><input type="checkbox" data-tysel="' + i + '"' + (ty.sel[i] ? ' checked' : '') + '></td><td><div class="nm">' + (g.images[0] ? '<img class="thumb" src="' + esc(g.images[0]) + '" alt="">' : '<span class="thumb ph"></span>') + '<span>' + esc(g.name) + '</span></div></td><td>' + (mn ? mn.toLocaleString('tr-TR') + ' TL' : '—') + '</td><td>' + g.variants.reduce(function (a, v) { return a + v.stock; }, 0) + '</td><td>' + g.variants.length + '</td><td>' + (ex ? '<span class="chipst plan">Güncellenecek</span>' : '<span class="chipst on">Yeni</span>') + '</td></tr>';
+                }).join('') + '</tbody></table><div style="margin-top:14px"><button class="btn pri" id="ty-go">Seçilenleri aktar</button></div></div>';
+            }
+        } else if (ty.tab === 'reviews') {
+            h += drop('ty-file', 'Trendyol yorumları', 'Yorumları Excel/CSV/JSON dosyası olarak yükleyin. Her yorum, barkod, model kodu, içerik ID veya ürün adına göre sitedeki ürünle eşleştirilir. Yorumlar ürün sayfasında <b>"Trendyol Yorumu"</b> etiketiyle gösterilir.');
+            h += '<div class="card"><h2>veya yapıştırın</h2><p class="sub">Excel\'den kopyaladığınız tabloyu (başlık satırıyla) ya da JSON listesini buraya yapıştırın.</p><textarea id="ty-paste" rows="4" style="width:100%" placeholder="Barkod&#9;Puan&#9;Yorum&#9;Tarih&#9;Kullanıcı"></textarea><div style="margin-top:8px"><button class="btn" id="ty-parse">Yapıştırılanı oku</button></div></div>';
+            if (ty.rv) {
+                var mt = ty.rv.filter(function (r) { return r.matched; }).length;
+                h += '<div class="card"><h2>' + ty.rv.length + ' yorum bulundu · ' + mt + ' tanesi bir ürünle eşleşti</h2><div class="grid2"><label class="f"><span>Eşleşmeyen yorumlar şu ürüne eklensin</span><select id="ty-fb"><option value="">Eklenmesin (atla)</option>' + S.products.map(function (p) { return '<option value="' + esc(p.id) + '"' + (ty.fallback === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select><small>Dosyada ürün sütunu yoksa yorumların ait olduğu ürünü seçin.</small></label><label class="f"><span>Etiket</span><select id="ty-src"><option value="trendyol"' + (ty.source === 'trendyol' ? ' selected' : '') + '>Trendyol Yorumu</option><option value="manual"' + (ty.source === 'manual' ? ' selected' : '') + '>Müşteri Yorumu</option></select></label></div>' +
+                    '<label class="chk"><input type="checkbox" id="ty-mask"' + (ty.mask ? ' checked' : '') + '> Müşteri adlarını gizle (A*** K***) — önerilir</label><label class="chk"><input type="checkbox" id="ty-txt"' + (ty.onlyText ? ' checked' : '') + '> Sadece yazılı yorumları al</label>' +
+                    '<table class="t" style="margin-top:10px"><thead><tr><th>Ürün</th><th>Puan</th><th>Yorum</th></tr></thead><tbody>' + ty.rv.slice(0, 8).map(function (r) { var p = S.products.filter(function (x) { return x.id === r.pid; })[0]; return '<tr><td>' + (p ? esc(p.name) : '<span class="chipst off">Eşleşmedi</span>') + '</td><td>' + r.stars + ' ★</td><td>' + esc(r.text.slice(0, 90)) + '</td></tr>'; }).join('') + '</tbody></table>' + (ty.rv.length > 8 ? '<p class="sub">…ve ' + (ty.rv.length - 8) + ' yorum daha</p>' : '') + '<div style="margin-top:14px"><button class="btn pri" id="ty-rgo">Yorumları ekle</button></div></div>';
+            }
+            h += '<p class="sub">Eklenen yorumları <a href="#/reviews">Yorumlar</a> sayfasından yönetebilirsiniz. Aynı yorum tekrar yüklenirse ikinci kez eklenmez.</p>';
+        } else if (ty.tab === 'export') {
+            var ex = exportRows();
+            h += '<div class="card"><h2>Trendyol\'a fiyat ve stok gönderme dosyası</h2><p class="sub">Panelde ürün fiyat/stoğunu değiştirdikten sonra bu dosyayı indirip Trendyol satıcı panelindeki toplu fiyat/stok güncelleme ekranına yükleyebilir ya da sütunları kendi şablonunuza kopyalayabilirsiniz. Otomatik gönderim için <b>API (Finsate)</b> sekmesine bakın.</p><p><b>' + ex.rows.length + '</b> satır hazır' + (ex.skipped ? ' · <span style="color:#b3261e">' + ex.skipped + ' üründe barkod yok, dosyaya dahil değil</span>' : '') + '</p><button class="btn pri" id="ty-exp"' + (ex.rows.length ? '' : ' disabled') + '>CSV indir</button>' +
+                (ex.rows.length ? '<table class="t" style="margin-top:12px"><thead><tr><th>Barkod</th><th>Ürün</th><th>Stok</th><th>Satış fiyatı</th></tr></thead><tbody>' + ex.rows.slice(0, 10).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[2]) + '</td><td>' + r[3] + '</td><td>' + r[5] + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
+        } else {
+            h += '<div class="card"><h2>Trendyol API ile otomatik senkron</h2><p>Trendyol API anahtarları gizli bilgidir; tarayıcıda çalışan bu önizleme panelinde saklanması güvenli değildir. API bağlantısı <b>Finsate (PHP sitesi)</b> tarafında, sunucuda çalışır:</p><ol class="sub" style="line-height:1.8"><li>Trendyol satıcı panelinden <b>Hesap Bilgilerim → Entegrasyon Bilgileri</b> bölümünden Satıcı ID, API Key ve API Secret alınır.</li><li>Finsate yönetiminde <b>Trendyol</b> sayfasına bu bilgiler girilir.</li><li><b>"Ürünleri Trendyol\'dan çek"</b> ile ürünler gelir; <b>"Stok ve fiyatı Trendyol\'a gönder"</b> dediğinizde güncellenir.</li></ol><p class="sub">Bu önizlemedeki ürünler ve yorumlar Excel/CSV ile aktarılabilir; Finsate\'e geçince aynı ürünleri API ile de güncelleyebilirsiniz.</p></div>';
+        }
+        el.innerHTML = h;
+    }
+    function initTy() {
+        var main = $('#main'); drawTy();
+        main.onclick = function (e) {
+            var t = e.target.closest('[data-tytab]'); if (t) { ty.tab = t.dataset.tytab; ty.result = ''; ty.err = ''; ty.groups = null; ty.rv = null; ty.file = ''; drawTy(); return; }
+            if (e.target.id === 'ty-go') { applyImport(); }
+            if (e.target.id === 'ty-rgo') { applyReviews(); }
+            if (e.target.id === 'ty-exp') { var x = exportRows(); download('trendyol-fiyat-stok.csv', ['Barkod', 'Stok Kodu', 'Ürün Adı', 'Stok Adedi', 'Piyasa Satış Fiyatı', 'Trendyol\'da Satılacak Fiyat'].join(';') + '\r\n' + x.rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n')); }
+            if (e.target.id === 'ty-parse') { var v = $('#ty-paste').value.trim(); if (!v) { return; } try { ty.rows = v.charAt(0) === '[' || v.charAt(0) === '{' ? [].concat(JSON.parse(v)) : parseCSV(v); ty.rv = reviewRows(ty.rows); ty.err = ty.rv.length ? '' : 'Okunabilen yorum bulunamadı. Başlık satırında Yorum ve Puan sütunları olmalı.'; ty.file = 'yapıştırılan veri'; } catch (x) { ty.err = 'Veri okunamadı.'; } drawTy(); }
+            if (e.target.id === 'ty-all') { ty.groups.forEach(function (g, i) { ty.sel[i] = e.target.checked; }); drawTy(); }
+        };
+        main.onchange = function (e) {
+            var t = e.target;
+            if (t.id === 'ty-file') {
+                var f = t.files[0]; if (!f) { return; } ty.result = ''; ty.err = ''; ty.file = f.name;
+                readTable(f).then(function (rows) {
+                    ty.rows = rows;
+                    if (ty.tab === 'products') { var r = groupProducts(rows); ty.groups = r.list; ty.sel = {}; ty.groups.forEach(function (g, i) { ty.sel[i] = true; }); if (!ty.groups.length) { ty.err = 'Üründe okunabilir satır bulunamadı. İlk satırın sütun başlıkları olduğundan emin olun.'; } }
+                    else { ty.rv = reviewRows(rows); if (!ty.rv.length) { ty.err = 'Yorum bulunamadı. Dosyada "Yorum" ve "Puan" sütunları olmalı.'; } }
+                    drawTy();
+                }).catch(function (er) { ty.err = er.message || 'Dosya okunamadı.'; drawTy(); });
+            }
+            if (t.id === 'ty-mode') { ty.mode = t.value; }
+            if (t.dataset.tycat) { ty.map[t.dataset.tycat] = t.value; }
+            if (t.dataset.tysel) { ty.sel[t.dataset.tysel] = t.checked; }
+            if (t.id === 'ty-fb') { ty.fallback = t.value; } if (t.id === 'ty-src') { ty.source = t.value; }
+            if (t.id === 'ty-mask' || t.id === 'ty-txt') { ty.mask = $('#ty-mask').checked; ty.onlyText = $('#ty-txt').checked; if (ty.rows) { ty.rv = reviewRows(ty.rows); drawTy(); } }
+        };
+    }
+
+    /* ---------- Yorumlar sayfası ---------- */
+    var rvq = { pid: '', q: '' };
+    function drawReviews() {
+        var el = $('#rv-body'); if (!el) { return; }
+        var list = S.reviews.filter(function (r) { return (!rvq.pid || r.pid === rvq.pid) && (!rvq.q || (r.text + r.name).toLocaleLowerCase('tr').indexOf(rvq.q.toLocaleLowerCase('tr')) > -1); });
+        el.innerHTML = '<div class="tools"><select id="rv-p"><option value="">Tüm ürünler</option>' + S.products.map(function (p) { return '<option value="' + esc(p.id) + '"' + (rvq.pid === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select><input id="rv-q" placeholder="Yorumlarda ara" value="' + esc(rvq.q) + '"></div>' +
+            (list.length ? '<table class="t"><thead><tr><th>Ürün</th><th>Yorum</th><th>Puan</th><th>Ana sayfada</th><th></th></tr></thead><tbody>' + list.slice(0, 100).map(function (r) { var p = S.products.filter(function (x) { return x.id === r.pid; })[0]; return '<tr><td style="max-width:180px">' + (p ? esc(p.name) : '<i>silinmiş ürün</i>') + '</td><td><div style="max-width:420px"><b>' + esc(r.name) + '</b> <span class="chipst">' + esc(r.source === 'trendyol' ? 'Trendyol Yorumu' : 'Müşteri Yorumu') + '</span><br>' + esc(r.text.slice(0, 160)) + '</div></td><td>' + r.stars + ' ★</td><td><input type="checkbox" data-rvh="' + esc(r.id) + '"' + (r.home !== false ? ' checked' : '') + '></td><td><button class="btn sm dng" data-rvd="' + esc(r.id) + '">Sil</button></td></tr>'; }).join('') + '</tbody></table>' + (list.length > 100 ? '<p class="sub">İlk 100 yorum gösteriliyor.</p>' : '') : '<div class="empty" style="padding:30px;text-align:center;color:#777">' + (S.reviews.length ? 'Filtreye uyan yorum yok.' : 'Henüz yorum yok. Trendyol yorumlarını <a href="#/trendyol">Trendyol</a> sayfasından aktarabilirsiniz. Sitede yalnızca burada görünen gerçek yorumlar gösterilir.') + '</div>');
+    }
+    function initReviews() {
+        drawReviews(); var main = $('#main');
+        main.oninput = function (e) { if (e.target.id === 'rv-q') { rvq.q = e.target.value; drawReviews(); var i = $('#rv-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+        main.onchange = function (e) {
+            if (e.target.id === 'rv-p') { rvq.pid = e.target.value; drawReviews(); }
+            if (e.target.dataset.rvh) { var r = S.reviews.filter(function (x) { return x.id === e.target.dataset.rvh; })[0]; if (r) { r.home = e.target.checked; persist().then(function () { toast('Kaydedildi.'); }); } }
+        };
+        main.onclick = function (e) { var d = e.target.closest('[data-rvd]'); if (d && confirm('Bu yorum silinsin mi?')) { S.reviews = S.reviews.filter(function (x) { return x.id !== d.dataset.rvd; }); persist().then(function () { toast('Silindi.'); drawReviews(); }); } };
     }
 
     /* ---------- Giriş ---------- */

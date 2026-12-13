@@ -6,6 +6,21 @@
     var D = window.STORE, B = D.base, CART_KEY = 'steelart-static-cart';
     var $ = function (s, r) { return (r || document).querySelector(s); };
     var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+    var RSRC = { trendyol: 'Trendyol Yorumu', manual: 'Müşteri Yorumu' };
+    function fmtDate(d) { if (!d) { return ''; } var x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }); }
+    function reviewCard(r, home) {
+        var n = Math.max(0, Math.min(5, Math.round(r.stars || 0)));
+        return '<div class="review-card' + (home ? '' : ' rv-item') + '"><div class="review-stars">' + '★★★★★'.slice(0, n) + '<span class="rv-off">' + '★★★★★'.slice(0, 5 - n) + '</span></div><p class="review-text">' + (home ? '"' + esc(r.text) + '"' : nl2br(r.text)) + '</p><div class="review-author"><div class="rv-av">' + esc((r.name || '?').charAt(0)) + '</div><span>' + esc(r.name) + (r.date ? '<small>' + esc(fmtDate(r.date)) + '</small>' : '') + '</span><em class="rv-src ' + esc(r.source || '') + '">' + esc(RSRC[r.source] || 'Müşteri Yorumu') + '</em></div></div>';
+    }
+    function reviewsTab(p) {
+        var rs = S.reviews.filter(function (r) { return r.pid === p.id; }).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+        if (!rs.length) { return ''; }
+        var dist = [5, 4, 3, 2, 1].map(function (n) { var c = rs.filter(function (r) { return Math.round(r.stars) === n; }).length; return '<div class="rv-bar"><span>' + n + ' ★</span><i><b style="width:' + Math.round(c / rs.length * 100) + '%"></b></i><span>' + c + '</span></div>'; }).join('');
+        var h = '<div class="tab-content" id="tab-reviews"><div class="rv-sum"><div class="rv-big"><b>' + p.rating.toFixed(1).replace('.', ',') + '</b>' + stars(p.rating) + '<span>' + rs.length + ' değerlendirme</span></div><div class="rv-dist">' + dist + '</div></div><div class="rv-list">' + rs.slice(0, 30).map(function (r) { return reviewCard(r, false); }).join('') + '</div>';
+        if (rs.length > 30) { h += '<p class="ct-help">En yeni 30 yorum gösteriliyor.</p>'; }
+        if (p.ty && p.ty.url) { h += '<p class="ct-help">Yorumlar Trendyol müşterilerimizden alınmıştır. <a href="' + esc(p.ty.url) + '" target="_blank" rel="noopener nofollow">Trendyol\'da görüntüle ↗</a></p>'; }
+        return h + '</div>';
+    }
     var money = function (n) { return Number(n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var nl2br = function (s) { return esc(s).replace(/\n/g, '<br>'); };
@@ -36,7 +51,7 @@
     function merge(base, over) { // varsayılan + kaydedilmiş (eksik alanlar varsayılandan gelir)
         var o = JSON.parse(JSON.stringify(base));
         if (!over) { return o; }
-        ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'pages'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } });
+        ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'pages', 'reviews'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } });
         ['settings', 'cms', 'texts', 'imgs'].forEach(function (k) { o[k] = o[k] || {}; for (var x in (over[k] || {})) { o[k][x] = over[k][x]; } });
         if (over.discounts) { o.discounts = over.discounts; }
         return o;
@@ -220,11 +235,12 @@
         var secs = $$('main > section'), rv = secs[5];
         if (rv) {
             var rt = $('.section-title', rv); if (rt) { rt.textContent = c.reviewsTitle; }
-            var rg = $('.reviews-grid', rv); if (rg) { rg.innerHTML = (c.reviews || []).map(function (r) { return '<div class="review-card"><div class="review-stars">' + '★★★★★☆☆☆☆☆'.slice(5 - Math.max(0, Math.min(5, r.stars || 5)), 10 - Math.max(0, Math.min(5, r.stars || 5))) + '</div><p class="review-text">"' + esc(r.text) + '"</p><div class="review-author"><div style="width:36px;height:36px;border-radius:50%;background:#EDE4D4;"></div><span>' + esc(r.name) + '</span></div></div>'; }).join(''); }
+            var hr = (S.reviews || []).filter(function (r) { return r.home !== false && r.stars >= 4 && r.text && r.text.length > 20; }).sort(function (x, y) { return (y.stars - x.stars) || (y.text.length - x.text.length); }).slice(0, 3);
+            var rg = $('.reviews-grid', rv); if (rg) { rg.innerHTML = hr.map(function (r) { return reviewCard(r, true); }).join(''); }
+            if (!hr.length) { rv.style.display = 'none'; }
             var rl = $('.section-link', rv); if (rl) { rl.style.display = 'none'; }
         }
         ['hero', 'cats', 'trust', 'best', 'banners', 'reviews'].forEach(function (k, i) { if (c.hide && c.hide[k] && secs[i]) { secs[i].style.display = 'none'; } });
-        if (c.reviews && !c.reviews.length && rv) { rv.style.display = 'none'; }
         [1, 2].forEach(function (n) {
             var el = $('.banner-card.' + (n === 1 ? 'dark' : 'gold')); if (!el) { return; }
             $('h3', el).textContent = c['banner' + n + 'Title']; $('p', el).textContent = c['banner' + n + 'Text'];
@@ -361,9 +377,10 @@
         } else { h += '<span class="img-placeholder large">' + icon('gem', 64) + '<small>Ürün görseli eklenmemiş</small></span>'; }
         h += '<button type="button" class="wishlist-btn" data-wishlist="' + esc(p.id) + '" aria-label="Favorilere ekle" aria-pressed="false">' + icon('heart', 20) + '</button></div></div>';
         if (hl.length) { h += '<div class="feature-icons">' + hl.map(function (x) { return '<div class="feature-icon-item">' + icon(x[0], 30) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>'; }
-        h += '<div class="product-tabs"><div class="tab-nav"><button type="button" class="tab-btn active" data-tab="desc">Ürün Açıklaması</button>' + (p.tabFeatures.length ? '<button type="button" class="tab-btn" data-tab="features">Özellikler</button>' : '') + '<button type="button" class="tab-btn" data-tab="shipping">Kargo &amp; Teslimat</button><button type="button" class="tab-btn" data-tab="return">İade &amp; Değişim</button></div>';
+        h += '<div class="product-tabs"><div class="tab-nav"><button type="button" class="tab-btn active" data-tab="desc">Ürün Açıklaması</button>' + (p.tabFeatures.length ? '<button type="button" class="tab-btn" data-tab="features">Özellikler</button>' : '') + (p.rc ? '<button type="button" class="tab-btn" data-tab="reviews">Yorumlar (' + p.rc + ')</button>' : '') + '<button type="button" class="tab-btn" data-tab="shipping">Kargo &amp; Teslimat</button><button type="button" class="tab-btn" data-tab="return">İade &amp; Değişim</button></div>';
         h += '<div class="tab-content active" id="tab-desc">' + (p.features.length ? '<ul class="feature-list">' + p.features.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') + ((!p.features.length || p.description.trim()) ? '<p class="long-desc">' + nl2br(p.description || p.short) + '</p>' : '') + '</div>';
         if (p.tabFeatures.length) { h += '<div class="tab-content" id="tab-features"><ul class="feature-list">' + p.tabFeatures.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>'; }
+        h += reviewsTab(p);
         h += '<div class="tab-content" id="tab-shipping">' + ship.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div><div class="tab-content" id="tab-return">' + ret.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div></div></div>';
         // sağ
         h += '<div class="product-info"><div class="product-badge-row">' + (p.badge ? '<span class="badge-custom">' + icon('gem', 14) + ' ' + esc(p.badge) + '</span>' : '<span></span>') + '</div>';
@@ -855,7 +872,7 @@
     function reveal() { document.documentElement.classList.remove('st-wait'); }
 
     loadState().catch(function () { return null; }).then(function (saved) {
-        S = merge(D, saved); P = S.products; P.forEach(function (p) { p.options = p.options || []; p.images = p.images || []; p.features = p.features || []; p.highlights = p.highlights || []; p.tabFeatures = p.tabFeatures || []; p.tabShipping = p.tabShipping || []; p.tabReturn = p.tabReturn || []; bySlug[p.id] = p; });
+        S = merge(D, saved); P = S.products; S.reviews = S.reviews || []; P.forEach(function (p) { var rs = S.reviews.filter(function (r) { return r.pid === p.id; }); p.rc = rs.length; p.rating = rs.length ? Math.round(rs.reduce(function (a, r) { return a + (Number(r.stars) || 0); }, 0) / rs.length * 10) / 10 : 0; }); P.forEach(function (p) { p.options = p.options || []; p.images = p.images || []; p.features = p.features || []; p.highlights = p.highlights || []; p.tabFeatures = p.tabFeatures || []; p.tabShipping = p.tabShipping || []; p.tabReturn = p.tabReturn || []; bySlug[p.id] = p; });
         try {
             chrome();
             if ($('#product-root')) { productPage(); }

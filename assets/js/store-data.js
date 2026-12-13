@@ -40,8 +40,6 @@ window.STORE.topbar[0] = window.STORE.topbar[0].replace(/0 \(555\) 123 45 67/, w
     D.settings.orderClosing = D.settings.orderClosing || 'Siparişimin onaylanmasını rica ederim. Teşekkürler.';
     D.cms.hide = D.cms.hide || {};
     D.cms.reviewsTitle = D.cms.reviewsTitle || 'Müşteri Yorumları';
-    D.cms.reviews = D.cms.reviews || [
-        { name: 'Ahmet K.', text: 'Bileklik tam istediğim gibi geldi. İşçilik ve kalite gerçekten harika. Teşekkürler Steel Art.', stars: 5 },
-        { name: 'Seda M.', text: 'Eşime hediye olarak aldım. Fotoğraf baskısı çok net ve detaylı. Çok beğendik.', stars: 5 },
-        { name: 'Merve T.', text: 'İsim kolye hem şık hem de kaliteli. Hızlı kargo ve özenli paketleme için teşekkür ederim.', stars: 5 }];
+    D.cms.reviews = [];
+    D.reviews = D.reviews || [];
 })(window.STORE);

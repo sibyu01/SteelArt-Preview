@@ -1906,3 +1906,27 @@ a.pg-ch:hover{border-color:var(--gold,#c9a227)}.pg-ch strong{display:block}.pg-c
 .ct-sr.disc{color:#1e7a43}.ct-promo{background:#fbf3d9;border-radius:10px;padding:8px 12px;font-size:13px;color:#7a6320;margin:8px 0 0}
 .ct-coupon{margin:12px 0 0}.ct-coupon-row{display:flex;gap:8px}.ct-coupon-row input{flex:1;min-width:0;border:1px solid #e0d6bd;border-radius:10px;padding:10px 12px;font:15px Inter,sans-serif;text-transform:uppercase}
 .ct-coupon-ok{display:flex;justify-content:space-between;align-items:center;background:#e6f6ec;border-radius:10px;padding:8px 12px;color:#1e7a43;font-size:14px}.ct-coupon-ok span{display:inline-flex;gap:6px;align-items:center}
+/* yorumlar */
+.review-stars .rv-off{color:#d9cfb6}
+.review-author{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.review-author small{display:block;color:#9a8a62;font-size:12px}
+.rv-av{width:36px;height:36px;border-radius:50%;background:#EDE4D4;display:grid;place-items:center;font-weight:600;color:#7a6320;flex:none}
+.rv-src{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:20px;background:#f4ecdd;color:#7a6320;white-space:nowrap}
+.rv-src.trendyol{background:#fff1e6;color:#d2581a}
+.rv-sum{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--border,#eee5d3)}
+.rv-big{text-align:center}.rv-big b{display:block;font:700 40px 'Playfair Display',serif;line-height:1}.rv-big span{display:block;font-size:12.5px;color:#8a7a5a;margin-top:4px}
+.rv-dist{flex:1;min-width:200px;display:grid;gap:5px}.rv-bar{display:grid;grid-template-columns:34px 1fr 28px;gap:8px;align-items:center;font-size:12.5px;color:#6b5a30}
+.rv-bar i{height:7px;background:#f0e8d4;border-radius:5px;overflow:hidden;display:block}.rv-bar b{display:block;height:100%;background:var(--gold,#c9a227)}
+.rv-list{display:grid;gap:12px}.rv-item{background:#fff;border:1px solid var(--border,#eee5d3);border-radius:14px;padding:16px}
+.rv-item .review-text{margin:8px 0 12px}
+/* yorumlar */
+.review-stars .rv-off{color:#d9cfb6}
+.review-author{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.review-author small{display:block;color:#9a8a62;font-size:12px}
+.rv-av{width:36px;height:36px;border-radius:50%;background:#EDE4D4;display:grid;place-items:center;font-weight:600;color:#7a6320;flex:none}
+.rv-src{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:20px;background:#f4ecdd;color:#7a6320;white-space:nowrap}
+.rv-src.trendyol{background:#fff1e6;color:#d2581a}
+.rv-sum{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--border,#eee5d3)}
+.rv-big{text-align:center}.rv-big b{display:block;font:700 40px 'Playfair Display',serif;line-height:1}.rv-big span{display:block;font-size:12.5px;color:#8a7a5a;margin-top:4px}
+.rv-dist{flex:1;min-width:200px;display:grid;gap:5px}.rv-bar{display:grid;grid-template-columns:34px 1fr 28px;gap:8px;align-items:center;font-size:12.5px;color:#6b5a30}
+.rv-bar i{height:7px;background:#f0e8d4;border-radius:5px;overflow:hidden;display:block}.rv-bar b{display:block;height:100%;background:var(--gold,#c9a227)}
+.rv-list{display:grid;gap:12px}.rv-item{background:#fff;border:1px solid var(--border,#eee5d3);border-radius:14px;padding:16px}
+.rv-item .review-text{margin:8px 0 12px}
