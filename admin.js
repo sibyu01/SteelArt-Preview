@@ -211,6 +211,12 @@
             }
             return h + '</div>';
         },
+        integration: function () {
+            return '<div class="wrap narrow"><div class="head"><h1>Entegrasyon (API)</h1></div>' +
+            '<div class="note"><b>Bu sayfa önizlemede sadece bilgilendirme içindir.</b> API bilgileri, site hostinge (PHP/MySQL) kurulunca sitenin kendi yönetim panelinde, <b>Entegrasyon (API)</b> sayfasında üretilir. Önizleme sitesi internetten erişilebilir bir sunucu olmadığı için Finsate ona bağlanamaz.</div>' +
+            '<div class="card"><h2>Nasıl çalışacak?</h2><ol class="sub" style="line-height:1.9"><li>Canlı sitede <b>Entegrasyon (API) → API bilgisi oluştur</b> dersiniz. Site size <b>Mağaza ID, API Key ve API Secret</b> verir (Trendyol\'daki gibi).</li><li>Bu bilgileri ve sitenin API adresini <b>Finsate</b>\'e girersiniz.</li><li>Finsate\'te ürünleri bu sitedeki ürünlerle <b>stok kodu (SKU) veya barkod</b> üzerinden eşleştirirsiniz.</li><li>Finsate\'te stok/fiyat güncelleyince değişiklik otomatik siteye gelir.</li></ol></div>' +
+            '<div class="card"><h2>Şimdiden yapabileceğiniz hazırlık</h2><p class="sub">Ürün düzenleme sayfasında <b>Trendyol bağlantısı</b> bölümündeki barkod ve stok kodu alanlarını Finsate\'teki kodlarla aynı yapın. Trendyol\'dan aktardığınız ürünlerde barkodlar zaten dolu gelir. Aktarım için <a href="#/trendyol">Trendyol aktarımı</a> sayfasını kullanın.</p></div></div>';
+        },
         trendyol: function () { return '<div class="wrap narrow"><div class="head"><h1>Trendyol aktarımı</h1></div><div id="ty-body"></div></div>'; },
         reviews: function () { return '<div class="wrap"><div class="head"><h1>Yorumlar</h1><span class="sp"></span><a class="btn pri" href="#/trendyol">Trendyol\'dan aktar</a></div><div class="note">Sitede yalnızca burada listelenen gerçek yorumlar gösterilir. Ürünün puanı ve yorum sayısı bu yorumlardan hesaplanır.</div><div class="card" style="padding:0"><div id="rv-body" style="padding:12px"></div></div></div>'; },
         editor: function () {
@@ -269,7 +275,7 @@
     }
 
     /* ---------- Çizim ---------- */
-    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
+    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/integration', 'Entegrasyon (API)', 'settings'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
     function shell() {
         $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
             '<nav class="side" id="side">' + NAV.map(function (n) { return '<a href="' + n[0] + '" data-nav="' + n[0] + '">' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
@@ -285,7 +291,7 @@
         else if ((m = h.match(/^#\/products\/(.+)$/))) { cur = S.products.filter(function (p) { return p.id === decodeURIComponent(m[1]); })[0]; view = cur ? 'product' : 'products'; }
         else if (h.indexOf('#/products') === 0) { view = 'products'; }
         else if (h.indexOf('#/cats') === 0) { view = 'cats'; } else if (h.indexOf('#/pages') === 0) { view = 'pages'; }
-        else if (h.indexOf('#/trendyol') === 0) { view = 'trendyol'; } else if (h.indexOf('#/reviews') === 0) { view = 'reviews'; } else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
+        else if (h.indexOf('#/integration') === 0) { view = 'integration'; } else if (h.indexOf('#/trendyol') === 0) { view = 'trendyol'; } else if (h.indexOf('#/reviews') === 0) { view = 'reviews'; } else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
         renderMain(view); window.scrollTo(0, 0);
     }
     var curView = 'dash';
