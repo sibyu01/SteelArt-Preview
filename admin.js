@@ -211,7 +211,7 @@
             }
             return h + '</div>';
         },
-        trendyol: function () { return '<div class="wrap narrow"><div class="head"><h1>Trendyol aktarımı</h1></div><div id="ty-body"></div></div>'; },
+        trendyol: function () { return '<div class="wrap narrow"><div class="head"><h1>Trendyol ve Finsate</h1></div><div id="ty-body"></div></div>'; },
         reviews: function () { return '<div class="wrap"><div class="head"><h1>Yorumlar</h1><span class="sp"></span><a class="btn pri" href="#/trendyol">Trendyol\'dan aktar</a></div><div class="note">Sitede yalnızca burada listelenen gerçek yorumlar gösterilir. Ürünün puanı ve yorum sayısı bu yorumlardan hesaplanır.</div><div class="card" style="padding:0"><div id="rv-body" style="padding:12px"></div></div></div>'; },
         editor: function () {
             var opt = function (v, l, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(l) + '</option>'; };
@@ -269,7 +269,7 @@
     }
 
     /* ---------- Çizim ---------- */
-    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
+    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/trendyol', 'Trendyol ve Finsate', 'grid'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
     function shell() {
         $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
             '<nav class="side" id="side">' + NAV.map(function (n) { return '<a href="' + n[0] + '" data-nav="' + n[0] + '">' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
@@ -454,8 +454,8 @@
 
 
     /* ---------- Trendyol: Excel/CSV aktarma, yorumlar, fiyat-stok dosyası ---------- */
-    var ty = { tab: 'products', rows: null, file: '', kind: '', info: '', result: '', map: {}, mode: 'stock', sel: {}, mask: true, source: 'trendyol', onlyText: true, fallback: '' };
-    function norm(h) { return String(h == null ? '' : h).toLocaleLowerCase('tr').replace(/[^a-z0-9ğüşıöç]/g, ''); }
+    var ty = { tab: 'conn', rows: null, file: '', kind: '', info: '', result: '', map: {}, mode: 'stock', sel: {}, mask: true, source: 'trendyol', onlyText: true, fallback: '' };
+    function norm(h) { return String(h == null ? '' : h).toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/[^a-z0-9ğüşöç]/g, ''); }
     function parseCSV(t) {
         t = t.replace(/^﻿/, ''); var first = t.split(/\r?\n/)[0] || '', d = [';', '\t', ','].sort(function (a, b) { return first.split(b).length - first.split(a).length; })[0];
         var rows = [], row = [], cell = '', q = false;
@@ -483,7 +483,7 @@
     }
     function colFinder(rows) {
         var keys = rows.length ? Object.keys(rows[0]) : [], nk = keys.map(norm);
-        return function (tests, ex) { for (var t = 0; t < tests.length; t++) { for (var i = 0; i < keys.length; i++) { if ((nk[i] === tests[t] || (tests[t].length > 4 && nk[i].indexOf(tests[t]) > -1)) && !(ex && ex.test(nk[i]))) { return keys[i]; } } } return null; };
+        return function (tests, ex) { for (var t = 0; t < tests.length; t++) { var tt = norm(tests[t]); for (var i = 0; i < keys.length; i++) { if ((nk[i] === tt || (tt.length > 4 && nk[i].indexOf(tt) > -1)) && !(ex && ex.test(nk[i]))) { return keys[i]; } } } return null; };
     };
     function num(v) { if (typeof v === 'number') { return v; } var s = String(v == null ? '' : v).replace(/[^\d.,-]/g, ''); if (s.indexOf(',') > -1) { s = s.replace(/\./g, '').replace(',', '.'); } return parseFloat(s) || 0; }
     function strip(h) { return String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim(); }
@@ -517,7 +517,7 @@
     function findExisting(g) {
         return S.products.filter(function (p) {
             var t = p.ty || {}, bc = [t.barcode].concat((t.variants || []).map(function (v) { return v.barcode; })).filter(Boolean);
-            return (g.cid && t.contentId === g.cid) || (g.model && t.modelCode === g.model) || g.variants.some(function (v) { return v.barcode && bc.indexOf(v.barcode) > -1; });
+            return (g.fid && t.finsateId === g.fid) || (g.cid && t.contentId === g.cid) || (g.model && t.modelCode === g.model) || g.variants.some(function (v) { return v.barcode && bc.indexOf(v.barcode) > -1; });
         })[0];
     }
     function applyImport() {
@@ -526,7 +526,7 @@
             if (!ty.sel[gi]) { skip++; return; }
             var ex = findExisting(g), vs = g.variants, minP = Math.min.apply(null, vs.map(function (v) { return v.price || Infinity; })); if (!isFinite(minP)) { minP = 0; }
             var maxL = Math.max.apply(null, vs.map(function (v) { return v.list || 0; })), stock = vs.reduce(function (a, v) { return a + v.stock; }, 0);
-            var tyd = { barcode: vs.length === 1 ? vs[0].barcode : '', modelCode: g.model, stockCode: g.stockCode, contentId: g.cid, url: g.url, variants: vs.map(function (v) { return { barcode: v.barcode, label: v.label, stock: v.stock, price: v.price }; }) };
+            var tyd = { barcode: vs.length === 1 ? vs[0].barcode : '', modelCode: g.model, stockCode: g.stockCode, contentId: g.cid, url: g.url, variants: vs.map(function (v) { return { barcode: v.barcode, label: v.label, stock: v.stock, price: v.price }; }) }; if (g.fid) { tyd.finsateId = g.fid; }
             if (ex) {
                 if (ty.mode === 'skip') { skip++; return; }
                 ex.price = minP || ex.price; ex.compare = maxL > (minP || 0) ? maxL : 0; ex.stock = stock;
@@ -540,7 +540,7 @@
             if (labs.length > 1) { p.options.push({ name: 'Seçenek', type: 'select', required: true, placeholder: '', maxLength: 0, help: '', role: 'none', values: labs.map(function (v) { return { label: v.label, sub: '', price: Math.round((v.price - minP) * 100) / 100, hex: '' }; }) }); }
             S.products.unshift(p); made++;
         });
-        persist().then(function () { unmark(); ty.result = made + ' yeni ürün eklendi, ' + upd + ' ürün güncellendi' + (skip ? ', ' + skip + ' atlandı' : '') + '. Mağazada görünür.'; ty.rows = null; ty.groups = null; drawTy(); });
+        return persist().then(function () { unmark(); ty.result = made + ' yeni ürün eklendi, ' + upd + ' ürün güncellendi' + (skip ? ', ' + skip + ' atlandı' : '') + '. Mağazada görünür.'; ty.rows = null; ty.groups = null; drawTy(); });
     }
     function maskName(n) { n = String(n || '').trim(); if (!n) { return 'Trendyol Müşterisi'; } if (n.indexOf('*') > -1) { return n; } return n.split(/\s+/).map(function (w) { return w.charAt(0).toLocaleUpperCase('tr') + '***'; }).join(' '); }
     function reviewRows(rows) {
@@ -582,10 +582,99 @@
     function download(name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
     function csvCell(v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 
+    /* ---------- Finsate bağlantısı (API) ---------- */
+    var CONN_KEY = 'sa-finsate-conn';
+    function getConn() { try { return JSON.parse(localStorage.getItem(CONN_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function setConn(c) { try { localStorage.setItem(CONN_KEY, JSON.stringify(c)); return true; } catch (e) { return false; } }
+    function okUrl(u) { return /^https:\/\/[^\s/]+/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u); }
+    function fsCall(method, path, body) {
+        var c = getConn(); if (!c.url) { return Promise.reject(new Error('Önce Finsate API adresini ve anahtarını kaydedin.')); }
+        var key = method === 'GET' ? ((path === '/ping' && c.write) ? c.write : (c.read || c.write)) : c.write;
+        if (!key) { return Promise.reject(new Error(method === 'GET' ? 'Okuma anahtarı girilmemiş.' : 'Bu işlem için yazma anahtarı gerekli.')); }
+        var hd = { 'Authorization': 'Bearer ' + key }; if (body) { hd['Content-Type'] = 'application/json'; }
+        return fetch(c.url.replace(/\/+$/, '') + path, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) {
+            return r.json().catch(function () { return { ok: false, error: 'Finsate geçersiz yanıt verdi (HTTP ' + r.status + ').' }; }).then(function (j) { if (!r.ok || j.ok === false) { throw new Error(j.error || ('HTTP ' + r.status)); } return j; });
+        }, function () { throw new Error('Finsate\'e ulaşılamadı. API adresini, HTTPS kullanıldığını ve Finsate\'te "izin verilen site adresleri" bölümüne ' + location.origin + ' eklendiğini kontrol edin.'); });
+    }
+    function fsGroups(list) {
+        return list.map(function (p) {
+            var t = p.ty || {}, vs = (t.variants && t.variants.length) ? t.variants.map(function (v) { return { barcode: v.barcode || '', label: v.label || '', stock: +v.stock || 0, price: +v.price || 0, list: +v.list || 0 }; }) : [{ barcode: t.barcode || '', label: '', stock: +p.stock || 0, price: +p.price || 0, list: +p.comparePrice || 0 }];
+            return { key: 'fs' + p.id, fid: String(p.id), model: t.modelCode || '', name: p.name, desc: p.description || '', cat: p.category || '', images: (p.images || []).slice(), names: [], variants: vs, url: t.url || '', cid: t.contentId || '', stockCode: '' };
+        });
+    }
+    function fsGetProducts() {
+        return fsCall('GET', '/products').then(function (j) {
+            ty.groups = fsGroups(j.products || []); ty.sel = {}; ty.groups.forEach(function (g, i) { ty.sel[i] = true; });
+            if (!ty.groups.length) { throw new Error('Finsate\'te aktarılacak ürün yok.'); }
+            ty.mode = ty.fsmode || 'stock';
+            return applyImport().then(function () { return ty.result; });
+        });
+    }
+    function fsGetReviews() {
+        return fsCall('GET', '/reviews?limit=1000').then(function (j) {
+            var byFid = {}; S.products.forEach(function (p) { if (p.ty && p.ty.finsateId) { byFid[p.ty.finsateId] = p.id; } });
+            var key = function (r) { return [r.pid, r.name, r.date, r.text].join('|'); }, have = {}, add = 0, dup = 0, miss = 0;
+            S.reviews.forEach(function (r) { have[r.id] = 1; have[key(r)] = 1; });
+            (j.reviews || []).forEach(function (r) {
+                var pid = byFid[String(r.productId)]; if (!pid) { miss++; return; }
+                var o = { id: 'finsate:' + r.id, pid: pid, name: r.name, stars: r.stars, text: r.text, date: r.date || '', source: r.source === 'manual' ? 'manual' : 'trendyol', home: r.home !== false };
+                if (have[o.id] || have[key(o)]) { dup++; return; } have[o.id] = 1; have[key(o)] = 1; S.reviews.push(o); add++;
+            });
+            return persist().then(function () { unmark(); return { add: add, dup: dup, miss: miss }; });
+        });
+    }
+    function fsPushLocal(push) {
+        var x = exportRows(); if (!x.rows.length) { return Promise.reject(new Error('Barkodlu ürün yok; gönderilecek bir şey bulunamadı.')); }
+        return fsCall('POST', '/stock', { items: x.rows.map(function (r) { return { barcode: String(r[0]), stock: +r[3] || 0, price: +r[5] || 0 }; }), push: !!push });
+    }
+    function fsBusy(label, fn) {
+        if (ty.busy) { return; } ty.busy = label; ty.result = ''; ty.err = ''; drawTy();
+        Promise.resolve().then(fn).then(function (msg) { ty.result = msg || ''; }, function (e) { ty.err = e.message || String(e); }).then(function () { ty.busy = ''; drawTy(); });
+    }
+    function connTab() {
+        var c = getConn(), has = !!c.url, w = !!c.write, h = '';
+        var fsAdmin = has ? c.url.replace(/\/api\/v1\/?$/, '') + '/admin/trendyol' : '';
+        h += '<div class="card"><h2>1. Finsate bağlantısı</h2><p class="sub">Finsate yönetim paneli → <b>Trendyol → Site bağlantısı</b> bölümünde API adresini ve anahtarları bulursunuz. <b>Trendyol API bilgileri siteye girilmez</b>; yalnızca Finsate sunucusunda tutulur, tarayıcı onları hiç görmez.</p>' +
+            '<div class="grid2"><label class="f"><span>Finsate API adresi</span><input id="fs-url" value="' + esc(c.url || '') + '" placeholder="https://finsate.siteniz.com/api/v1"></label><span></span>' +
+            '<label class="f"><span>Okuma anahtarı</span><input id="fs-read" type="password" autocomplete="off" placeholder="' + (c.read ? '•••• kayıtlı (değiştirmek için yazın)' : 'fs_r_…') + '"></label>' +
+            '<label class="f"><span>Yazma anahtarı (stok/fiyat ve Trendyol işlemleri için)</span><input id="fs-write" type="password" autocomplete="off" placeholder="' + (c.write ? '•••• kayıtlı (değiştirmek için yazın)' : 'fs_w_…') + '"></label></div>' +
+            '<p class="sub">Anahtarlar yalnızca bu tarayıcıda saklanır; yedek dosyasına ve site koduna girmez. Ortak bir bilgisayarda kullanıyorsanız işiniz bitince "Bağlantıyı sil" deyin. Sadece veri alacaksanız yazma anahtarını girmeyin.</p>' +
+            '<div class="row-btns"><button class="btn pri" id="fs-save">Kaydet</button> <button class="btn" id="fs-test"' + (has ? '' : ' disabled') + '>Bağlantıyı test et</button> ' + (has ? '<button class="btn" id="fs-del">Bağlantıyı sil</button> <a class="btn" href="' + esc(fsAdmin) + '" target="_blank" rel="noopener">Finsate panelini aç</a>' : '') + '</div>';
+        if (ty.ping) { var g = ty.ping; h += '<div class="note" style="margin-top:12px;background:#e6f6ec;border-color:#b9e3c8;color:#17673a"><b>' + esc(g.site) + '</b> bağlı · ' + g.products + ' ürün, ' + g.reviews + ' yorum · ' + (g.write ? 'yazma yetkili' : 'salt okunur') + '<br>Trendyol: ' + (g.trendyol.configured ? 'bağlı' : '<b>API bilgileri Finsate\'te girilmemiş</b>') + (g.trendyol.lastPull ? ' · son çekim: ' + esc(g.trendyol.lastPull) : '') + (g.trendyol.lastPush ? ' · son gönderim: ' + esc(g.trendyol.lastPush) : '') + '<br>Yorum akışı: ' + (g.trendyol.reviewFeed ? 'tanımlı' + (g.trendyol.lastReviewSync ? ' · ' + esc(g.trendyol.lastReviewSync) : '') : '<b>tanımsız</b> (Finsate → Trendyol → Otomatik yorum çekme)') + '</div>'; }
+        h += '</div>';
+        var dis = (has && !ty.busy) ? '' : ' disabled', disw = (has && w && !ty.busy) ? '' : ' disabled';
+        h += '<div class="card"><h2>2. Finsate\'ten sitede güncelle</h2><p class="sub">Finsate ana kaynaktır: ürünler, stok, fiyatlar ve yorumlar oradan alınır. Daha önce alınan ürünler (barkod, model kodu veya Finsate numarasıyla) tekrar eklenmez, güncellenir.</p>' +
+            '<label class="f" style="max-width:420px"><span>Sitede zaten varsa</span><select id="fs-mode"><option value="stock"' + (ty.fsmode !== 'all' ? ' selected' : '') + '>Sadece fiyat ve stoğu güncelle</option><option value="all"' + (ty.fsmode === 'all' ? ' selected' : '') + '>Ad, açıklama, görseller, fiyat ve stoğu güncelle</option></select></label>' +
+            '<div class="row-btns" style="margin-top:10px"><button class="btn pri" id="fs-getp"' + dis + '>Ürün, stok ve fiyatları al</button> <button class="btn pri" id="fs-getr"' + dis + '>Yorumları al</button></div></div>';
+        h += '<div class="card"><h2>3. Trendyol işlemleri (Finsate üzerinden)</h2><p class="sub">Bu işlemler Finsate sunucusunda, orada kayıtlı Trendyol bilgileriyle yapılır. Yazma anahtarı gerekir.' + (has && !w ? ' <b>Yazma anahtarı girilmemiş.</b>' : '') + '</p><div class="row-btns">' +
+            '<button class="btn" id="fs-tpull"' + disw + '>Trendyol\'dan ürünleri çek</button> <button class="btn" id="fs-rsync"' + disw + '>Yorum akışından yorumları çek</button></div>' +
+            '<h3 style="font-size:14px;margin:16px 0 4px">Sitedeki fiyat/stok değişikliklerini gönder</h3><p class="sub">Ürün sayfasında değiştirdiğiniz fiyat ve stoğu Finsate\'e yazar; isterseniz Trendyol\'a da iletir (Trendyol işlemi birkaç dakika içinde uygular).</p><div class="row-btns">' +
+            '<button class="btn" id="fs-pushf"' + disw + '>Finsate\'e kaydet</button> <button class="btn pri" id="fs-pusht"' + disw + '>Finsate\'e kaydet ve Trendyol\'a gönder</button></div></div>';
+        return h;
+    }
+    function fsClick(id) {
+        if (id === 'fs-save') {
+            var c = getConn(), u = $('#fs-url').value.trim().replace(/\/+$/, '');
+            if (u && !okUrl(u)) { ty.err = 'API adresi https:// ile başlamalı.'; ty.result = ''; drawTy(); return; }
+            c.url = u; if ($('#fs-read').value.trim()) { c.read = $('#fs-read').value.trim(); } if ($('#fs-write').value.trim()) { c.write = $('#fs-write').value.trim(); }
+            ty.ping = null; ty.err = ''; ty.result = setConn(c) ? 'Bağlantı bilgileri bu tarayıcıya kaydedildi.' : 'Tarayıcı kaydetmeye izin vermedi.'; drawTy();
+        } else if (id === 'fs-del') { try { localStorage.removeItem(CONN_KEY); } catch (e) { } ty.ping = null; ty.result = 'Bağlantı silindi.'; ty.err = ''; drawTy(); }
+        else if (id === 'fs-test') { fsBusy('Test ediliyor…', function () { return fsCall('GET', '/ping').then(function (j) { ty.ping = j; return 'Bağlantı başarılı.'; }); }); }
+        else if (id === 'fs-getp') { fsBusy('Ürünler alınıyor…', fsGetProducts); }
+        else if (id === 'fs-getr') { fsBusy('Yorumlar alınıyor…', function () { return fsGetReviews().then(function (r) { return r.add + ' yeni yorum eklendi' + (r.dup ? ', ' + r.dup + ' tanesi zaten vardı' : '') + (r.miss ? ', ' + r.miss + ' tanesi sitede olmayan bir ürüne ait (önce ürünleri alın)' : '') + '.'; }); }); }
+        else if (id === 'fs-tpull') { fsBusy('Trendyol\'dan çekiliyor…', function () { return fsCall('POST', '/trendyol/pull', {}).then(function (j) { return 'Finsate Trendyol\'dan ' + j.groups + ' ürün aldı (' + j.created + ' yeni, ' + j.updated + ' güncel). Sitede güncellemek için "Ürün, stok ve fiyatları al" deyin.'; }); }); }
+        else if (id === 'fs-rsync') { fsBusy('Yorumlar çekiliyor…', function () { return fsCall('POST', '/reviews/sync', {}).then(function (j) { return 'Finsate ' + j.added + ' yeni yorum aldı' + (j.errors && j.errors.length ? ' (uyarı: ' + j.errors[0] + ')' : '') + '. Sitede görmek için "Yorumları al" deyin.'; }); }); }
+        else if (id === 'fs-pushf' || id === 'fs-pusht') {
+            var push = id === 'fs-pusht';
+            fsBusy('Gönderiliyor…', function () { return fsPushLocal(push).then(function (j) { return j.saved + ' barkodun fiyat/stoğu Finsate\'e kaydedildi' + (push && j.push ? ' ve ' + j.push.sent + ' barkod Trendyol\'a gönderildi (işlem no: ' + j.push.batches.join(', ') + ')' : '') + '.'; }); });
+        }
+    }
+
     function drawTy() {
         var el = $('#ty-body'); if (!el) { return; }
-        var tabs = [['products', 'Ürünleri aktar'], ['reviews', 'Yorumları aktar'], ['export', 'Fiyat ve stok dosyası'], ['api', 'API (Finsate)']];
+        var tabs = [['conn', 'Finsate bağlantısı'], ['products', 'Ürünleri dosyadan aktar'], ['reviews', 'Yorumları dosyadan aktar'], ['export', 'Fiyat ve stok dosyası']];
         var h = '<div class="tabs">' + tabs.map(function (t) { return '<a data-tytab="' + t[0] + '" class="' + (ty.tab === t[0] ? 'on' : '') + '">' + t[1] + '</a>'; }).join('') + '</div>';
+        if (ty.busy) { h += '<div class="note"><b>' + esc(ty.busy) + '</b></div>'; }
         if (ty.result) { h += '<div class="note" style="background:#e6f6ec;border-color:#b9e3c8;color:#17673a"><b>Tamam.</b> ' + esc(ty.result) + '</div>'; }
         if (ty.err) { h += '<div class="note" style="background:#fde8e6;border-color:#f3b8b2;color:#8f1d12">' + esc(ty.err) + '</div>'; }
         var drop = function (id, label, hint) { return '<div class="card"><h2>' + label + '</h2><p class="sub">' + hint + '</p><label class="btn pri" style="cursor:pointer">Dosya seç (.xlsx, .csv, .json)<input type="file" id="' + id + '" accept=".xlsx,.xls,.csv,.tsv,.txt,.json" hidden></label>' + (ty.file ? ' <span class="sub">' + esc(ty.file) + '</span>' : '') + '</div>'; };
@@ -613,10 +702,10 @@
             h += '<p class="sub">Eklenen yorumları <a href="#/reviews">Yorumlar</a> sayfasından yönetebilirsiniz. Aynı yorum tekrar yüklenirse ikinci kez eklenmez.</p>';
         } else if (ty.tab === 'export') {
             var ex = exportRows();
-            h += '<div class="card"><h2>Trendyol\'a fiyat ve stok gönderme dosyası</h2><p class="sub">Panelde ürün fiyat/stoğunu değiştirdikten sonra bu dosyayı indirip Trendyol satıcı panelindeki toplu fiyat/stok güncelleme ekranına yükleyebilir ya da sütunları kendi şablonunuza kopyalayabilirsiniz. Otomatik gönderim için <b>API (Finsate)</b> sekmesine bakın.</p><p><b>' + ex.rows.length + '</b> satır hazır' + (ex.skipped ? ' · <span style="color:#b3261e">' + ex.skipped + ' üründe barkod yok, dosyaya dahil değil</span>' : '') + '</p><button class="btn pri" id="ty-exp"' + (ex.rows.length ? '' : ' disabled') + '>CSV indir</button>' +
+            h += '<div class="card"><h2>Trendyol\'a fiyat ve stok gönderme dosyası</h2><p class="sub">Panelde ürün fiyat/stoğunu değiştirdikten sonra bu dosyayı indirip Trendyol satıcı panelindeki toplu fiyat/stok güncelleme ekranına yükleyebilir ya da sütunları kendi şablonunuza kopyalayabilirsiniz. Otomatik gönderim için <b>Finsate bağlantısı</b> sekmesine bakın.</p><p><b>' + ex.rows.length + '</b> satır hazır' + (ex.skipped ? ' · <span style="color:#b3261e">' + ex.skipped + ' üründe barkod yok, dosyaya dahil değil</span>' : '') + '</p><button class="btn pri" id="ty-exp"' + (ex.rows.length ? '' : ' disabled') + '>CSV indir</button>' +
                 (ex.rows.length ? '<table class="t" style="margin-top:12px"><thead><tr><th>Barkod</th><th>Ürün</th><th>Stok</th><th>Satış fiyatı</th></tr></thead><tbody>' + ex.rows.slice(0, 10).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[2]) + '</td><td>' + r[3] + '</td><td>' + r[5] + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
         } else {
-            h += '<div class="card"><h2>Trendyol API ile otomatik senkron</h2><p>Trendyol API anahtarları gizli bilgidir; tarayıcıda çalışan bu önizleme panelinde saklanması güvenli değildir. API bağlantısı <b>Finsate (PHP sitesi)</b> tarafında, sunucuda çalışır:</p><ol class="sub" style="line-height:1.8"><li>Trendyol satıcı panelinden <b>Hesap Bilgilerim → Entegrasyon Bilgileri</b> bölümünden Satıcı ID, API Key ve API Secret alınır.</li><li>Finsate yönetiminde <b>Trendyol</b> sayfasına bu bilgiler girilir.</li><li><b>"Ürünleri Trendyol\'dan çek"</b> ile ürünler gelir; <b>"Stok ve fiyatı Trendyol\'a gönder"</b> dediğinizde güncellenir.</li></ol><p class="sub">Bu önizlemedeki ürünler ve yorumlar Excel/CSV ile aktarılabilir; Finsate\'e geçince aynı ürünleri API ile de güncelleyebilirsiniz.</p></div>';
+            h += connTab();
         }
         el.innerHTML = h;
     }
@@ -624,6 +713,7 @@
         var main = $('#main'); drawTy();
         main.onclick = function (e) {
             var t = e.target.closest('[data-tytab]'); if (t) { ty.tab = t.dataset.tytab; ty.result = ''; ty.err = ''; ty.groups = null; ty.rv = null; ty.file = ''; drawTy(); return; }
+            if (e.target.id && e.target.id.indexOf('fs-') === 0 && e.target.tagName === 'BUTTON') { fsClick(e.target.id); return; }
             if (e.target.id === 'ty-go') { applyImport(); }
             if (e.target.id === 'ty-rgo') { applyReviews(); }
             if (e.target.id === 'ty-exp') { var x = exportRows(); download('trendyol-fiyat-stok.csv', ['Barkod', 'Stok Kodu', 'Ürün Adı', 'Stok Adedi', 'Piyasa Satış Fiyatı', 'Trendyol\'da Satılacak Fiyat'].join(';') + '\r\n' + x.rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n')); }
@@ -641,7 +731,7 @@
                     drawTy();
                 }).catch(function (er) { ty.err = er.message || 'Dosya okunamadı.'; drawTy(); });
             }
-            if (t.id === 'ty-mode') { ty.mode = t.value; }
+            if (t.id === 'ty-mode') { ty.mode = t.value; } if (t.id === 'fs-mode') { ty.fsmode = t.value; }
             if (t.dataset.tycat) { ty.map[t.dataset.tycat] = t.value; }
             if (t.dataset.tysel) { ty.sel[t.dataset.tysel] = t.checked; }
             if (t.id === 'ty-fb') { ty.fallback = t.value; } if (t.id === 'ty-src') { ty.source = t.value; }

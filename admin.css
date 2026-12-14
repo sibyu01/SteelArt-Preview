@@ -127,3 +127,5 @@ body.dirty main{padding-top:84px}
 .chipst{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;background:#eee;color:#555}.chipst.on{background:#d9f3e2;color:#17673a}.chipst.plan{background:#fff0c9;color:#7a5a00}
 .chipb{border:1px solid var(--line2,#ccc);background:#fff;border-radius:20px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}.chipb.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
 @media (max-width:1100px){.edgrid{grid-template-columns:1fr}.edside{position:static;max-height:none}.edframe{height:70vh}}
+
+.row-btns{display:flex;flex-wrap:wrap;gap:8px}.row-btns .btn[disabled],.btn[disabled]{opacity:.45;cursor:not-allowed}
