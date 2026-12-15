@@ -42,4 +42,5 @@ window.STORE.topbar[0] = window.STORE.topbar[0].replace(/0 \(555\) 123 45 67/, w
     D.cms.reviewsTitle = D.cms.reviewsTitle || 'Müşteri Yorumları';
     D.cms.reviews = [];
     D.reviews = D.reviews || [];
+    D.blocks = D.blocks || {};
 })(window.STORE);

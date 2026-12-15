@@ -1930,3 +1930,20 @@ a.pg-ch:hover{border-color:var(--gold,#c9a227)}.pg-ch strong{display:block}.pg-c
 .rv-bar i{height:7px;background:#f0e8d4;border-radius:5px;overflow:hidden;display:block}.rv-bar b{display:block;height:100%;background:var(--gold,#c9a227)}
 .rv-list{display:grid;gap:12px}.rv-item{background:#fff;border:1px solid var(--border,#eee5d3);border-radius:14px;padding:16px}
 .rv-item .review-text{margin:8px 0 12px}
+
+/* ---------- Esnek bloklar ---------- */
+.bk{padding:18px 0}.bk.bk-full{padding:0}.bk-full .bk-banner-box{border-radius:0}
+.bk-banner-box{border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#2b2218,#8b6914);color:#fff;display:flex;align-items:center;padding:40px 48px;position:relative}
+.bk-h-s{min-height:170px}.bk-h-m{min-height:280px}.bk-h-l{min-height:420px}
+.bk-al-center{justify-content:center;text-align:center}.bk-al-right{justify-content:flex-end;text-align:right}
+.bk-banner-in{max-width:560px}.bk-banner-in h2{font-family:'Playfair Display',serif;font-size:34px;line-height:1.2;margin:0 0 10px;color:#fff}.bk-banner-in p{margin:0 0 18px;font-size:16px;opacity:.95}
+.bk-fig{margin:0}.bk-fig img{width:100%;display:block;border-radius:14px}.bk-full .bk-fig img{border-radius:0}.bk-fig figcaption,.bk-cap{text-align:center;font-size:13px;color:#7a7266;margin-top:8px}
+.bk-vid{position:relative;border-radius:14px;overflow:hidden;background:#000}.bk-vid.emb{aspect-ratio:16/9}.bk-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.bk-vid video{width:100%;display:block}
+.bk-txt{max-width:760px}.bk-txt.bk-al-center{margin:0 auto}.bk-txt.bk-al-right{margin-left:auto}.bk-txt p{line-height:1.7;margin:0 0 12px;color:inherit}
+.bk-bg-cream{background:#f7f1e6}.bk-bg-dark{background:#1f1a14;color:#f4ede2}.bk-bg-dark .section-title{color:#fff}
+.bk-it{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}.bk-it.bk-side-right .bk-it-img{order:2}.bk-it-img img{width:100%;border-radius:14px;display:block;object-fit:cover;max-height:460px}.bk-it-txt p{line-height:1.7;margin:0 0 16px}
+.bk-gal{display:grid;gap:12px}.bk-gal.bk-cols-2{grid-template-columns:repeat(2,1fr)}.bk-gal.bk-cols-3{grid-template-columns:repeat(3,1fr)}.bk-gal.bk-cols-4{grid-template-columns:repeat(4,1fr)}.bk-gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.product-grid.bk-cols-2{grid-template-columns:repeat(2,1fr)}.product-grid.bk-cols-3{grid-template-columns:repeat(3,1fr)}.product-grid.bk-cols-5{grid-template-columns:repeat(5,1fr)}
+.bk-faqi{max-width:760px;margin:0 auto}.bk-faqi details{border:1px solid #eadfcd;border-radius:12px;padding:14px 18px;margin-bottom:10px;background:#fff}.bk-faqi summary{cursor:pointer;font-weight:600}.bk-faqi p{margin:10px 0 0;line-height:1.6;color:#5d564b}
+.bk-ph{border:2px dashed #c9a96a;border-radius:12px;padding:36px;text-align:center;color:#8b6914;background:#fffaf0;font-size:14px}
+@media(max-width:820px){.bk-banner-box{padding:26px 22px}.bk-banner-in h2{font-size:26px}.bk-h-l{min-height:320px}.bk-it{grid-template-columns:1fr;gap:18px}.bk-it.bk-side-right .bk-it-img{order:0}.bk-gal.bk-cols-3,.bk-gal.bk-cols-4{grid-template-columns:repeat(2,1fr)}.product-grid[class*=bk-cols-]{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
