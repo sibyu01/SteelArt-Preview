@@ -54,13 +54,14 @@
         ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'pages', 'reviews'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } });
         ['settings', 'cms', 'texts', 'imgs'].forEach(function (k) { o[k] = o[k] || {}; for (var x in (over[k] || {})) { o[k][x] = over[k][x]; } });
         if (over.discounts) { o.discounts = over.discounts; } if (over.blocks) { o.blocks = over.blocks; }
-        ['layout', 'style', 'themes'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } }); if (over.live) { o.live = over.live; }
+        ['layout', 'style', 'themes', 'previewTypes'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } }); if (over.live) { o.live = over.live; }
         return o;
     }
     function catName(slug) { var c = S.cats.filter(function (x) { return x.slug === slug; })[0]; return c ? c.name : ''; }
+    function isOut(v) { return !!v.out || (v.stock !== undefined && v.stock !== null && v.stock !== '' && +v.stock <= 0); }
     function prodColors(p) {
         var out = [];
-        (p.options || []).forEach(function (o) { if (o.type === 'color') { o.values.forEach(function (v) { out.push({ name: v.label, hex: v.hex || '#ddd' }); }); } });
+        (p.options || []).forEach(function (o) { if (o.type === 'color') { o.values.forEach(function (v) { out.push({ name: v.label, hex: v.hex || '#ddd', img: v.image ? img(v.image) : '' }); }); } });
         return out;
     }
     function needsOptions(p) { return (p.options || []).some(function (o) { return o.required; }); }
@@ -144,7 +145,7 @@
         if (p.rc) { h += '<div class="product-card-rating">' + stars(p.rating) + '<span>(' + p.rc + ')</span></div>'; }
         h += '<div class="product-card-footer"><div class="color-info">';
         if (colors.length) {
-            h += '<div class="color-dots">' + colors.slice(0, 3).map(function (c) { return '<span class="color-dot" style="background:' + esc(c.hex) + '" title="' + esc(c.name) + '"></span>'; }).join('') + '</div>';
+            h += '<div class="color-dots">' + colors.slice(0, 6).map(function (c) { return '<span class="color-dot' + (c.img ? ' has-img' : '') + '" style="background:' + esc(c.hex) + '" title="' + esc(c.name) + '"' + (c.img ? ' data-img="' + esc(c.img) + '"' : '') + '></span>'; }).join('') + (colors.length > 6 ? '<span class="color-more">+' + (colors.length - 6) + '</span>' : '') + '</div>';
             h += '<a class="color-count" href="' + pUrl(p) + '">' + colors.length + ' Renk Seçeneği ' + icon('chev-d', 12) + '</a>';
         }
         h += '</div>';
@@ -344,14 +345,15 @@
             h += '<label class="option-label" for="opt-' + id + '">' + label + '</label><input type="' + o.type + '" id="opt-' + id + '" name="opt[' + id + ']" class="form-control" placeholder="' + esc(o.placeholder) + '"' + (req ? ' required' : '') + '>';
             if (o.help) { h += '<p class="help-text">' + esc(o.help) + '</p>'; }
         } else if (o.type === 'color') {
-            h += '<span class="option-label">' + label + '</span><div class="swatches" role="radiogroup">' + o.values.map(function (v, j) {
-                return '<label class="swatch"><input type="radio" name="opt[' + id + ']" value="' + j + '" data-price="' + (v.price || 0) + '" data-text="' + esc(v.label + (v.sub ? ' (' + v.sub + ')' : '')) + '" data-hex="' + esc(v.hex || '#ddd') + '"' + (req ? ' required' : '') + (req && j === 0 ? ' checked' : '') + '><span class="swatch-dot" style="--c:' + esc(v.hex || '#ddd') + '">' + icon('check', 14) + '</span><span class="swatch-name">' + esc(v.label) + '</span>' + (v.sub ? '<span class="swatch-sub">(' + esc(v.sub) + ')</span>' : '') + (v.price ? '<span class="swatch-price">' + (v.price > 0 ? '+' : '−') + money(Math.abs(v.price)) + ' TL</span>' : '') + '</label>';
+            var fo = 0; o.values.some(function (x, k) { if (!isOut(x)) { fo = k; return true; } return false; });
+            h += '<span class="option-label">' + label + '</span><div class="swatches' + '" role="radiogroup">' + o.values.map(function (v, j) {
+                return '<label class="swatch"><input type="radio" name="opt[' + id + ']" value="' + j + '" data-price="' + (v.price || 0) + '" data-text="' + esc(v.label + (v.sub ? ' (' + v.sub + ')' : '')) + '" data-hex="' + esc(v.hex || '#ddd') + '"' + (v.image ? ' data-img="' + esc(img(v.image)) + '"' : '') + (req ? ' required' : '') + (isOut(v) ? ' disabled' : '') + (req && j === fo ? ' checked' : '') + '><span class="swatch-dot" style="--c:' + esc(v.hex || '#ddd') + '">' + icon('check', 14) + '</span><span class="swatch-name">' + esc(v.label) + (isOut(v) ? ' · Tükendi' : '') + '</span>' + (v.sub ? '<span class="swatch-sub">(' + esc(v.sub) + ')</span>' : '') + (v.price ? '<span class="swatch-price">' + (v.price > 0 ? '+' : '−') + money(Math.abs(v.price)) + ' TL</span>' : '') + '</label>';
             }).join('') + '</div>';
         } else if (o.type === 'select') {
-            var firstOk = 0; o.values.some(function (x, k) { if (!x.out) { firstOk = k; return true; } return false; });
+            var firstOk = 0; o.values.some(function (x, k) { if (!isOut(x)) { firstOk = k; return true; } return false; });
             h += '<span class="option-label">' + label + '</span><div class="option-buttons" role="radiogroup">' + o.values.map(function (v, j) {
                 var fid = role === 'font' ? (v.font || fontFor(v.label)) : '', ff = fid && FONT[fid] ? FONT[fid] : null;
-                return '<label class="option-btn' + (ff ? ' font-btn' : '') + '"><input type="radio" name="opt[' + id + ']" value="' + j + '" data-price="' + (v.price || 0) + '" data-text="' + esc(v.label + (v.sub ? ' (' + v.sub + ')' : '')) + '"' + (ff ? ' data-font="' + fid + '"' : '') + (req ? ' required' : '') + (v.out ? ' disabled' : '') + (req && j === firstOk ? ' checked' : '') + '><span>' + (ff ? '<em class="fb-sample" data-fontbtn="' + esc(v.label) + '" style="font-family:' + esc(ff.css) + (ff.upper ? ';text-transform:uppercase;letter-spacing:.1em' : '') + '">' + esc(v.label) + '</em><small class="fb-name">' + esc(v.label) + '</small>' : esc(v.label)) + (v.sub ? ' <small>(' + esc(v.sub) + ')</small>' : '') + (v.out ? ' <small class="opt-price">Tükendi</small>' : '') + (v.price ? '<small class="opt-price">' + (v.price > 0 ? '+' : '−') + money(Math.abs(v.price)) + ' TL</small>' : '') + '</span></label>';
+                return '<label class="option-btn' + (ff ? ' font-btn' : '') + '"><input type="radio" name="opt[' + id + ']" value="' + j + '" data-price="' + (v.price || 0) + '" data-text="' + esc(v.label + (v.sub ? ' (' + v.sub + ')' : '')) + '"' + (ff ? ' data-font="' + fid + '"' : '') + (v.image ? ' data-img="' + esc(img(v.image)) + '"' : '') + (req ? ' required' : '') + (isOut(v) ? ' disabled' : '') + (req && j === firstOk ? ' checked' : '') + '><span>' + (ff ? '<em class="fb-sample" data-fontbtn="' + esc(v.label) + '" style="font-family:' + esc(ff.css) + (ff.upper ? ';text-transform:uppercase;letter-spacing:.1em' : '') + '">' + esc(v.label) + '</em><small class="fb-name">' + esc(v.label) + '</small>' : esc(v.label)) + (v.sub ? ' <small>(' + esc(v.sub) + ')</small>' : '') + (isOut(v) ? ' <small class="opt-price">Tükendi</small>' : '') + (v.price ? '<small class="opt-price">' + (v.price > 0 ? '+' : '−') + money(Math.abs(v.price)) + ' TL</small>' : '') + '</span></label>';
             }).join('') + '</div>';
         }
         return h + '</div>';
@@ -714,6 +716,7 @@
         return '';
     }
     function previewCfg(p) {
+        if (p.preview && p.preview.tpl) { var tp = (S.previewTypes || []).filter(function (x) { return x.id === p.preview.tpl; })[0]; if (tp) { return Object.assign({}, p.preview, { kind: tp.kind, shape: tp.shape }); } }
         if (p.preview && p.preview.kind) { return p.preview; }
         var t = p.options.map(function (o) { return o.type; });
         if (t.indexOf('file') > -1) { return { kind: 'photo', shape: 'round' }; }
@@ -1021,6 +1024,21 @@
         var old = document.getElementById('st-theme'); if (old) { old.remove(); }
         if (css) { var el = document.createElement('style'); el.id = 'st-theme'; el.textContent = ':root{' + css + '}'; document.head.appendChild(el); }
     }
+
+    /* Renk kutucuğu: üzerine gelince / dokununca kartın görselini değiştir */
+    (function () {
+        var orig = null;
+        function media(d) { var c = d.closest('.product-card'); return c && c.querySelector('.product-card-media img'); }
+        document.addEventListener('mouseover', function (e) { var d = e.target.closest && e.target.closest('.color-dot[data-img]'); if (!d) { return; } var im = media(d); if (!im) { return; } if (!im.hasAttribute('data-orig')) { im.setAttribute('data-orig', im.getAttribute('src')); } im.setAttribute('src', d.getAttribute('data-img')); });
+        document.addEventListener('mouseout', function (e) { var d = e.target.closest && e.target.closest('.color-dot[data-img]'); if (!d) { return; } var im = media(d); if (im && im.hasAttribute('data-orig')) { im.setAttribute('src', im.getAttribute('data-orig')); } });
+        document.addEventListener('click', function (e) { var d = e.target.closest && e.target.closest('.color-dot[data-img]'); if (!d) { return; } var im = media(d); if (im) { if (!im.hasAttribute('data-orig')) { im.setAttribute('data-orig', im.getAttribute('src')); } im.setAttribute('src', d.getAttribute('data-img')); } });
+        document.addEventListener('change', function (e) {
+            var r = e.target; if (!r || r.type !== 'radio' || !r.getAttribute('data-img') || !r.checked) { return; }
+            var gi = document.getElementById('gallery-image'); if (!gi) { return; }
+            gi.setAttribute('src', r.getAttribute('data-img')); if (gi.removeAttribute) { gi.removeAttribute('srcset'); }
+            Array.prototype.forEach.call(document.querySelectorAll('.gallery-thumb.active'), function (t) { t.classList.remove('active'); });
+        });
+    })();
 
     /* ---------- Başlat ---------- */
     function loadScript(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.body.appendChild(s); }); }

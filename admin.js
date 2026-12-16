@@ -21,8 +21,8 @@
     var ic = function (n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[n] + '</svg>'; };
 
     /* ---------- Veri ---------- */
-    var dtab = 'coupons', S = null, cur = null, curNew = false, dirty = false, tab = 'home', q = { s: '', st: '' };
-    var KEYS = ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'settings', 'cms', 'pages', 'texts', 'imgs', 'discounts', 'reviews', 'blocks', 'layout', 'style', 'themes', 'live'];
+    var dtab = 'coupons', S = null, cur = null, curNew = false, dirty = false, tab = 'home', q = { s: '', st: '', cat: '', sort: '', sel: {}, src: '' };
+    var KEYS = ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'settings', 'cms', 'pages', 'texts', 'imgs', 'discounts', 'reviews', 'blocks', 'layout', 'style', 'themes', 'live', 'previewTypes'];
     function idb() {
         return new Promise(function (ok, no) {
             var r = indexedDB.open('steelart-preview-db', 1);
@@ -33,12 +33,22 @@
     function dbGet() { return idb().then(function (d) { return new Promise(function (ok) { var g = d.transaction('state').objectStore('state').get(DB_KEY); g.onsuccess = function () { ok(g.result || null); }; g.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
     function dbPut(v) { return idb().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('state', 'readwrite'); t.objectStore('state').put(v, DB_KEY); t.oncomplete = ok; t.onerror = function () { no(t.error); }; }); }); }
     function dbDel() { return idb().then(function (d) { return new Promise(function (ok) { var t = d.transaction('state', 'readwrite'); t.objectStore('state').delete(DB_KEY); t.oncomplete = ok; }); }); }
+    function migrate(o) {
+        (o.products || []).forEach(function (p) {
+            var t = p.ty; if (!t || !t.variants) { return; } var vs = t.variants; delete t.variants; p.options = p.options || [];
+            if (vs.length === 1) { if (!t.barcode) { t.barcode = vs[0].barcode || ''; } return; }
+            var labs = vs.filter(function (v) { return v.label; }); if (labs.length < 2) { return; }
+            var op = null; p.options.forEach(function (x) { if (!op && (x.type === 'select' || x.type === 'color') && x.values.some(function (v) { return labs.some(function (l) { return l.label === v.label; }); })) { op = x; } });
+            if (!op) { var mp = Math.min.apply(null, labs.map(function (v) { return v.price || Infinity; })); if (!isFinite(mp)) { mp = p.price || 0; } op = { name: p.variantName || 'Seçenek', type: 'select', required: true, placeholder: '', maxLength: 0, help: '', role: 'none', ty: true, values: labs.map(function (v) { return { label: v.label, sub: '', price: Math.round(((v.price || mp) - mp) * 100) / 100, hex: '' }; }) }; p.options.unshift(op); }
+            op.values.forEach(function (v) { var m = labs.filter(function (l) { return l.label === v.label; })[0]; if (m) { v.barcode = m.barcode || v.barcode || ''; v.stock = m.stock; } });
+        });
+    }
     function merge(saved) {
         var o = clone(D); delete o.icons;
         if (saved) {
             KEYS.forEach(function (k) { if (saved[k] !== undefined) { if (k === 'settings' || k === 'cms') { for (var x in saved[k]) { o[k][x] = saved[k][x]; } } else { o[k] = clone(saved[k]); } } });
         }
-        o.layout = o.layout || {}; o.style = o.style || {}; o.themes = o.themes || {}; o.live = o.live || 'a'; o.blocks = o.blocks || {};
+        if (!o.previewTypes || !o.previewTypes.length) { o.previewTypes = pvDefaults(); } migrate(o); o.layout = o.layout || {}; o.style = o.style || {}; o.themes = o.themes || {}; o.live = o.live || 'a'; o.blocks = o.blocks || {};
         return o;
     }
     function persist() { var out = { v: 3 }; KEYS.forEach(function (k) { out[k] = S[k]; }); return dbPut(out); }
@@ -130,7 +140,14 @@
                 '<div class="card"><h2>Hızlı işlemler</h2><div style="display:grid;gap:8px"><a class="btn pri" href="#/products/new">+ Ürün ekle</a><a class="btn" href="#/editor">Sitede yazı ve görsel düzenle</a><a class="btn" href="#/discounts">İndirim ve kupon tanımla</a><a class="btn" href="#/pages">Banner ve yazıları düzenle</a><a class="btn" href="#/menu">Menüyü düzenle</a><a class="btn" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a></div></div></div></div>';
         },
         products: function () {
-            return '<div class="wrap"><div class="head"><h1>Ürünler</h1><span class="sp"></span><a class="btn pri" href="#/products/new">+ Ürün ekle</a></div><div class="card" style="padding:0"><div style="padding:12px 12px 0"><div class="tools"><input type="search" id="psearch" placeholder="Ürün ara…" value="' + esc(q.s) + '"><select id="pstatus"><option value="">Tüm durumlar</option><option value="1"' + (q.st === '1' ? ' selected' : '') + '>Yayında</option><option value="0"' + (q.st === '0' ? ' selected' : '') + '>Taslak</option><option value="low"' + (q.st === 'low' ? ' selected' : '') + '>Stoğu azalan</option></select></div></div><div id="plist">' + prodTable() + '</div></div></div>';
+            var cats = '<option value="">Tüm kategoriler</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '"' + (q.cat === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+            function so(v, t) { return '<option value="' + v + '"' + (q.sort === v ? ' selected' : '') + '>' + t + '</option>'; }
+            function st(v, t) { return '<option value="' + v + '"' + (q.st === v ? ' selected' : '') + '>' + t + '</option>'; }
+            return '<div class="wrap"><div class="head"><h1>Ürünler</h1><span class="sp"></span><a class="btn" href="#/trendyol">Trendyol\'dan aktar</a><a class="btn pri" href="#/products/new">+ Ürün ekle</a></div><div class="card" style="padding:0"><div style="padding:12px 12px 0"><div class="tools"><input type="search" id="psearch" placeholder="Ürün adı veya barkod ara…" value="' + esc(q.s) + '">' +
+                '<select id="pstatus">' + st('', 'Tüm durumlar') + st('1', 'Yayında') + st('0', 'Taslak') + st('out', 'Stoğu biten') + st('low', 'Stoğu azalan (≤5)') + st('ok', 'Stokta olan') + '</select>' +
+                '<select id="pcat">' + cats + '</select>' +
+                '<select id="psrc"><option value="">Tüm kaynaklar</option><option value="ty"' + (q.src === 'ty' ? ' selected' : '') + '>Trendyol\'dan gelenler</option><option value="own"' + (q.src === 'own' ? ' selected' : '') + '>Elle eklenenler</option></select>' +
+                '<select id="psort">' + so('', 'Sıralama: Varsayılan') + so('new', 'En yeni önce') + so('name', 'Ad (A→Z)') + so('nameD', 'Ad (Z→A)') + so('priceA', 'Fiyat (düşükten yükseğe)') + so('priceD', 'Fiyat (yüksekten düşüğe)') + so('stockA', 'Stok (azdan çoğa)') + so('stockD', 'Stok (çoktan aza)') + '</select></div></div><div id="plist">' + prodTable() + '</div></div></div>';
         },
         product: function () {
             var p = cur, i = S.products.indexOf(p);
@@ -140,20 +157,15 @@
             h += '<div class="card"><h2>Görseller <span class="sp"></span><span class="tag">İlk görsel ana görseldir</span></h2><div class="imgs">' + p.images.map(function (s, k) {
                 return '<div class="im"><img src="' + esc(img(s)) + '" alt="">' + (k === 0 ? '<span class="main">Ana</span>' : '') + '<div class="bar"><button data-a="imove" data-i="' + k + '" data-d="-1" title="Sola">←</button><button data-a="imove" data-i="' + k + '" data-d="1" title="Sağa">→</button><button data-a="idel" data-i="' + k + '" title="Sil">✕</button></div></div>';
             }).join('') + '<label class="add-im"><div><div style="font-size:22px">+</div>Görsel ekle</div><input type="file" accept="image/*" multiple hidden data-a="addimgs"></label></div></div>';
-            h += '<div class="card"><h2>Fiyat ve stok</h2>' + (p.ty && p.ty.variants && p.ty.variants.length > 1 ? '<p class="sub" style="margin-top:0">Bu üründe varyantlar var: fiyat ve stok aşağıdaki Varyantlar bölümünden hesaplanır.</p>' : '') + '<div class="grid3">' + fld('Fiyat', 'cur.price', { type: 'number', num: 1, pre: '₺', step: '0.01', min: 0 }) + fld('Karşılaştırma fiyatı', 'cur.compare', { type: 'number', num: 1, pre: '₺', step: '0.01', min: 0, hint: 'İndirim göstermek için (üstü çizili).' }) + fld('Stok adedi', 'cur.stock', { type: 'number', num: 1, min: 0 }) + '</div></div>';
+            h += '<div class="card"><h2>Fiyat ve stok</h2>' + (stockTracked(p) ? '<p class="sub" style="margin-top:0">Stok, aşağıdaki seçeneklerin (renk/model) stoklarının toplamından hesaplanır. Seçeneklerde "Fiyat farkı", ana fiyata eklenir.</p>' : '') + '<div class="grid3">' + fld('Fiyat', 'cur.price', { type: 'number', num: 1, pre: '₺', step: '0.01', min: 0 }) + fld('Karşılaştırma fiyatı', 'cur.compare', { type: 'number', num: 1, pre: '₺', step: '0.01', min: 0, hint: 'İndirim göstermek için (üstü çizili).' }) + fld('Stok adedi', 'cur.stock', { type: 'number', num: 1, min: 0 }) + '</div></div>';
                         if (!p.ty) { p.ty = { barcode: '', modelCode: '', stockCode: '', contentId: '', url: '', variants: [] }; }
-            var vs = p.ty.variants, hv = vs.length > 1;
-            h += '<div class="card"><h2>Varyantlar <span class="sp"></span><span class="tag">Renk, boyut, model… her birinin kendi fiyatı ve stoğu</span></h2><p class="sub">Müşteri ürün sayfasında bunlardan birini seçer. Stoğu 0 olan varyant "Tükendi" görünür. Toplam stok ve en düşük fiyat otomatik hesaplanır.</p>' +
-                '<label class="f" style="max-width:320px"><span>Seçim başlığı</span><input type="text" data-b="cur.variantName" value="' + esc(p.variantName || 'Seçenek') + '" placeholder="Renk, Boyut, Model…"></label>' +
-                (vs.length ? '<table class="t vt"><thead><tr><th>Varyant adı</th><th>Fiyat (₺)</th><th>Stok</th><th>Barkod / SKU</th><th></th></tr></thead><tbody>' + vs.map(function (v, j) { var V = 'cur.ty.variants.' + j; return '<tr><td><input type="text" data-b="' + V + '.label" value="' + esc(v.label) + '" placeholder="Altın"></td><td><input type="number" step="0.01" min="0" data-b="' + V + '.price" data-num="1" value="' + (v.price || 0) + '"></td><td><input type="number" min="0" data-b="' + V + '.stock" data-num="1" value="' + (v.stock || 0) + '"></td><td><input type="text" data-b="' + V + '.barcode" value="' + esc(v.barcode) + '"></td><td><button class="btn sm ico dng" data-a="vrdel" data-i="' + j + '" title="Sil">✕</button></td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty" style="padding:12px">Varyant yok. Tek seçenekli ürünlerde burayı boş bırakın.</div>') +
-                '<div class="vq"><input type="text" id="vq" placeholder="Hızlı ekle: Altın, Gümüş, Rose"><button class="btn sm" data-a="vquick">Ekle</button><button class="btn sm" data-a="vradd">+ Boş satır</button></div></div>';
-h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></span></h2><p class="sub">Müşterinin ürün sayfasında doldurduğu alanlar: isim yazma, fotoğraf yükleme, renk, zincir uzunluğu vb.</p>' + p.options.map(optionCard).join('') +
+            h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></span></h2><p class="sub">Müşterinin ürün sayfasında doldurduğu alanlar: isim yazma, fotoğraf yükleme, renk, zincir uzunluğu vb.</p>' + p.options.map(optionCard).join('') +
                 '<div class="chips" style="margin-top:6px"><span class="tag" style="background:none;padding-left:0">Seçenek ekle:</span><button class="btn sm" data-a="oadd" data-t="text">+ Yazı / İsim</button><button class="btn sm" data-a="oadd" data-t="file">+ Fotoğraf yükleme</button><button class="btn sm" data-a="oadd" data-t="date">+ Tarih</button><button class="btn sm" data-a="oadd" data-t="color">+ Renk</button><button class="btn sm" data-a="oadd" data-t="select">+ Seçim listesi</button></div></div>';
             if (!p.preview) { p.preview = { kind: 'none', shape: '' }; }
-            var PV = [['text|necklace', 'Kolye — isim (zincir üzerinde)'], ['text|bar', 'Kolye — tarih plakası (dikey)'], ['photo|round', 'Kolye — yuvarlak fotoğraf'], ['photo|heart', 'Kolye — kalp fotoğraf'], ['photo|locket', 'Kolye — kapaklı fotoğraf'], ['text|plate', 'Bileklik — isim plakası'], ['text|chainplate', 'Zincir bileklik — isim plakası'], ['photo|strap', 'Bileklik — deri kayış + fotoğraf'], ['text|beads', 'Tesbih — isimli'], ['stones|beads', 'Tesbih — taş rengi'], ['none|', 'Önizleme yok']], pk = p.preview.kind + '|' + (p.preview.shape || '');
-            h += '<div class="card"><h2>Canlı önizleme</h2><p class="sub">Ürün sayfasında müşterinin seçimlerini anında gösteren çizim. Her üründe kişiselleştirme kutusunun en üstünde yer alır.</p><label class="f"><span>Önizleme türü</span><select data-pv="1">' + PV.map(function (x) { return '<option value="' + x[0] + '"' + (pk === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + (p.preview.kind === 'photo' && p.preview.shape === 'locket' ? sideUI(p) : '') + '</div>';
+            var T = S.previewTypes || [], ct = tplOf(p);
+            h += '<div class="card"><h2>Canlı önizleme <span class="sp"></span><a class="tag" href="#/previews" style="text-decoration:none">Türleri düzenle →</a></h2><p class="sub">Ürün sayfasında müşterinin seçimlerini anında gösteren çizim. Listedeki adları ve işlevleri "Önizleme türleri" sayfasından değiştirebilirsiniz.</p><label class="f"><span>Önizleme türü</span><select data-pv="1">' + T.filter(function (t) { return !t.hidden || (ct && ct.id === t.id); }).map(function (t) { return '<option value="' + esc(t.id) + '"' + (ct && ct.id === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' + (p.preview.kind === 'photo' && p.preview.shape === 'locket' ? sideUI(p) : '') + '</div>';
             if (!p.ty) { p.ty = { barcode: '', modelCode: '', stockCode: '', contentId: '', url: '', variants: [] }; }
-            h += '<div class="card"><h2>Barkod ve entegrasyon kodları</h2><p class="sub">Finsate / Trendyol ile fiyat-stok eşleştirmesi ve yorumların bu ürüne bağlanması için kullanılır. Varyantlı ürünlerde her varyantın barkodu yukarıdaki Varyantlar bölümündedir.</p><div class="grid2">' + fld('Barkod', 'cur.ty.barcode') + fld('Model kodu', 'cur.ty.modelCode') + fld('İçerik ID', 'cur.ty.contentId') + fld('Stok kodu', 'cur.ty.stockCode') + '</div>' + fld('Trendyol ürün linki', 'cur.ty.url', { ph: 'https://www.trendyol.com/...' }) + '</div>';
+            h += '<div class="card"><h2>Barkod ve entegrasyon kodları</h2><p class="sub">Finsate / Trendyol ile fiyat-stok eşleştirmesi ve yorumların bu ürüne bağlanması için kullanılır. Renk/model gibi seçeneklerin kendi barkodları, aşağıdaki Kişiselleştirme seçeneklerinde her seçeneğin yanındadır.</p><div class="grid2">' + fld('Barkod', 'cur.ty.barcode') + fld('Model kodu', 'cur.ty.modelCode') + fld('İçerik ID', 'cur.ty.contentId') + fld('Stok kodu', 'cur.ty.stockCode') + '</div>' + fld('Trendyol ürün linki', 'cur.ty.url', { ph: 'https://www.trendyol.com/...' }) + '</div>';
             h += '<div class="card"><h2>Ürün sayfası içeriği</h2>' + fld('Özellik maddeleri', 'cur.features', { type: 'area', lines: 1, rows: 5, hint: 'Her satır bir madde. Açıklama sekmesinde ✓ işaretli liste olarak görünür.' }) +
                 fld('Öne çıkan ikonlar', 'cur.highlights', { type: 'area', lines: 1, rows: 4, hint: 'Her satır: <b>ikon|Yazı</b> — örn. <b>shield|Paslanmaz Çelik</b>. İkonlar: gem, shield, drop, gift, truck, leaf, image, tag' }) +
                 fld('"Özellikler" sekmesi', 'cur.tabFeatures', { type: 'area', lines: 1, rows: 3, hint: 'Boş bırakılırsa sekme gizlenir.' }) + '<div class="grid2">' + fld('"Kargo & Teslimat" sekmesi', 'cur.tabShipping', { type: 'area', lines: 1, rows: 3 }) + fld('"İade & Değişim" sekmesi', 'cur.tabReturn', { type: 'area', lines: 1, rows: 3 }) + '</div>' + fld('Stok notu', 'cur.stockNote', { ph: 'Aynı gün kargoya verilir.' }) + '</div>';
@@ -230,6 +242,21 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
             }
             return h + '</div>';
         },
+        previews: function () {
+            var T = S.previewTypes, h = '<div class="wrap narrow"><div class="head"><h1>Önizleme türleri</h1><span class="sp"></span><button class="btn pri" data-a="pvtadd">+ Yeni tür</button></div><div class="card pgtip"><span>Ürün sayfasındaki <b>canlı önizleme</b> çizimlerinin adlarını, işlevini (hangi çizimi kullanacağını) ve hazır seçeneklerini buradan düzenlersiniz. Ürün düzenlerken "Canlı önizleme" listesinde bu adlar görünür.</span></div>';
+            h += T.map(function (t, i) {
+                var ek = t.kind + '|' + (t.shape || ''), tp = ' data-tp="' + i + '"', loc = t.kind === 'photo' && t.shape === 'locket';
+                return '<div class="card pvt' + (t.hidden ? ' off' : '') + '"><div class="pvt-h"><input type="text" data-b="S.previewTypes.' + i + '.name" value="' + esc(t.name) + '" placeholder="Tür adı"><select data-pvt="' + i + '">' + ENG.map(function (x) { return '<option value="' + x[0] + '"' + (ek === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+                    '<label class="chk" style="margin:0"><input type="checkbox" data-b="S.previewTypes.' + i + '.hidden" data-bool="1"' + (t.hidden ? ' checked' : '') + '> Listede gizle</label>' +
+                    '<button class="btn sm ico" data-a="pvtmove" data-i="' + i + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="btn sm ico" data-a="pvtmove" data-i="' + i + '" data-d="1"' + (i === T.length - 1 ? ' disabled' : '') + '>↓</button><button class="btn sm ico" data-a="pvtdup" data-i="' + i + '" title="Çoğalt">⧉</button><button class="btn sm ico dng" data-a="pvtdel" data-i="' + i + '">✕</button></div>' +
+                    '<p class="sub" style="margin:8px 0 0">Kullanan ürün: <b>' + S.products.filter(function (pp) { var c = tplOf(pp); return c && c.id === t.id; }).length + '</b></p>' +
+                    '<details' + (loc || (t.opts || []).length ? ' open' : '') + '><summary>Hazır seçenekler (' + (t.opts || []).length + ')' + (loc ? ' ve varsayılanlar' : '') + '</summary><p class="sub">Bu türü bir ürüne seçtiğinizde bu seçenekler ürüne eklenebilir (örn. isim alanı, metal rengi, zincir uzunluğu).</p>' +
+                    (loc ? pvSides(t).replace(/data-tsd=/g, 'data-tpi="' + i + '" data-tsd=') + '<div class="grid2">' + fld('Fotoğraf ek ücreti (₺)', 'S.previewTypes.' + i + '.photoFee', { type: 'number', num: 1 }) + fld('Yazı ek ücreti (₺)', 'S.previewTypes.' + i + '.textFee', { type: 'number', num: 1 }) + '</div>' : '') +
+                    (t.opts || []).map(function (o, j) { return optionCardX(o, j, 'S.previewTypes.' + i + '.opts', t.opts, tp); }).join('') +
+                    '<div class="chips" style="margin-top:6px"><span class="tag" style="background:none;padding-left:0">Seçenek ekle:</span>' + [['text', '+ Yazı / İsim'], ['file', '+ Fotoğraf'], ['date', '+ Tarih'], ['color', '+ Renk'], ['select', '+ Seçim listesi']].map(function (x) { return '<button class="btn sm" data-a="oadd" data-t="' + x[0] + '"' + tp + '>' + x[1] + '</button>'; }).join('') + '</div></details></div>';
+            }).join('') + '<div class="row-btns" style="margin-top:12px"><button class="btn" data-a="pvtreset">Eksik varsayılan türleri geri getir</button></div></div>';
+            return h;
+        },
         integration: function () {
             return '<div class="wrap narrow"><div class="head"><h1>Entegrasyon (API)</h1></div>' +
             '<div class="note"><b>Bu sayfa önizlemede sadece bilgilendirme içindir.</b> API bilgileri, site hostinge (PHP/MySQL) kurulunca sitenin kendi yönetim panelinde, <b>Entegrasyon (API)</b> sayfasında üretilir. Önizleme sitesi internetten erişilebilir bir sunucu olmadığı için Finsate ona bağlanamaz.</div>' +
@@ -268,14 +295,29 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
     };
     function purl(id) { var b = D.products.some(function (x) { return x.id === id; }); return b ? B + '/urun/' + id + '/' : B + '/urun/?s=' + encodeURIComponent(id); }
     function thumb(p) { return p.images[0] ? '<img class="thumb" src="' + esc(img(p.images[0])) + '" alt="">' : '<div class="thumb ph">' + ic('img') + '</div>'; }
-    function prodTable() {
+    function prodFiltered() {
         var list = S.products.filter(function (p) {
-            if (q.s && (p.name + ' ' + catName(p.category)).toLocaleLowerCase('tr').indexOf(q.s.toLocaleLowerCase('tr')) === -1) { return false; }
-            if (q.st === '1') { return p.active; } if (q.st === '0') { return !p.active; } if (q.st === 'low') { return p.stock <= 5; } return true;
+            if (q.s) { var t = q.s.toLocaleLowerCase('tr'), hay = (p.name + ' ' + catName(p.category) + ' ' + allBarcodes(p).join(' ') + ' ' + ((p.ty && p.ty.stockCode) || '')).toLocaleLowerCase('tr'); if (hay.indexOf(t) === -1) { return false; } }
+            if (q.st === '1' && !p.active) { return false; } if (q.st === '0' && p.active) { return false; }
+            if (q.st === 'out' && !(p.stock <= 0)) { return false; } if (q.st === 'low' && !(p.stock <= 5)) { return false; } if (q.st === 'ok' && !(p.stock > 0)) { return false; }
+            if (q.cat && p.category !== q.cat) { return false; }
+            if (q.src === 'ty' && !(p.ty && (p.ty.barcode || p.ty.contentId || p.ty.modelCode || allBarcodes(p).length))) { return false; }
+            if (q.src === 'own' && p.ty && (p.ty.barcode || p.ty.contentId || p.ty.modelCode)) { return false; }
+            return true;
         });
-        if (!list.length) { return '<div class="empty">Ürün bulunamadı.</div>'; }
-        return '<table class="t"><thead><tr><th>Ürün</th><th>Durum</th><th>Stok</th><th class="hm">Kategori</th><th style="text-align:right">Fiyat</th></tr></thead><tbody>' + list.map(function (p) {
-            return '<tr class="row" data-go="#/products/' + esc(p.id) + '"><td><div class="nm">' + thumb(p) + '<span>' + esc(p.name) + '<span class="hint" style="font-weight:400">' + p.options.length + ' seçenek</span></span></div></td><td>' + pillFor(p) + '</td><td>' + stockHtml(p.stock) + '</td><td class="hm">' + esc(catName(p.category)) + '</td><td style="text-align:right;font-weight:600">' + money(p.price) + ' TL</td></tr>';
+        var cmp = { name: function (a, b) { return String(a.name).localeCompare(b.name, 'tr'); }, nameD: function (a, b) { return String(b.name).localeCompare(a.name, 'tr'); }, priceA: function (a, b) { return a.price - b.price; }, priceD: function (a, b) { return b.price - a.price; }, stockA: function (a, b) { return a.stock - b.stock; }, stockD: function (a, b) { return b.stock - a.stock; } }[q.sort];
+        if (q.sort === 'new') { list = list.slice().reverse(); } else if (cmp) { list = list.slice().sort(cmp); }
+        return list;
+    }
+    function prodTable() {
+        var list = prodFiltered(), ids = {}; S.products.forEach(function (p) { ids[p.id] = 1; }); Object.keys(q.sel).forEach(function (k) { if (!ids[k]) { delete q.sel[k]; } });
+        var nsel = Object.keys(q.sel).length, vis = list.filter(function (p) { return q.sel[p.id]; }).length;
+        var filt = q.s || q.st || q.cat || q.src;
+        var bar = nsel ? '<div class="bulk"><b>' + nsel + ' ürün seçili</b><button class="btn sm" data-a="bpub">Yayına al</button><button class="btn sm" data-a="bdraft">Taslağa al</button><select id="bcat"><option value="">Kategori değiştir…</option><option value="__none">Kategorisiz</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><button class="btn sm dng" data-a="bdel">Sil</button><span class="sp"></span><button class="btn sm" data-a="bclear">Seçimi kaldır</button></div>' : '';
+        var info = '<div class="plinfo">' + list.length + ' ürün' + (filt ? ' (toplam ' + S.products.length + ')' : '') + (filt ? ' <button class="btn sm" data-a="pclear">Filtreleri temizle</button>' : '') + '</div>';
+        if (!list.length) { return info + '<div class="empty">Ürün bulunamadı.</div>'; }
+        return info + bar + '<table class="t"><thead><tr><th style="width:34px"><input type="checkbox" data-a="psall"' + (vis === list.length && vis ? ' checked' : '') + ' aria-label="Tümünü seç"></th><th>Ürün</th><th>Durum</th><th>Stok</th><th class="hm">Kategori</th><th style="text-align:right">Fiyat</th></tr></thead><tbody>' + list.map(function (p) {
+            return '<tr class="row' + (q.sel[p.id] ? ' sel' : '') + '" data-go="#/products/' + esc(p.id) + '"><td data-nogo="1"><input type="checkbox" data-psel="' + esc(p.id) + '"' + (q.sel[p.id] ? ' checked' : '') + ' aria-label="Seç"></td><td><div class="nm">' + thumb(p) + '<span>' + esc(p.name) + '<span class="hint" style="font-weight:400">' + p.options.length + ' seçenek' + (allBarcodes(p).length ? ' · ' + allBarcodes(p).length + ' barkod' : '') + '</span></span></div></td><td>' + pillFor(p) + '</td><td>' + stockHtml(p.stock) + '</td><td class="hm">' + esc(catName(p.category)) + '</td><td style="text-align:right;font-weight:600">' + money(p.price) + ' TL</td></tr>';
         }).join('') + '</tbody></table>';
     }
     var SIDEM = [['choice', 'Müşteri seçsin (fotoğraf / yazı / düz)'], ['photo', 'Müşterinin fotoğrafı'], ['text', 'Müşterinin yazısı (isim, tarih…)'], ['glyph', 'Süs / desen (hazır kapak)']];
@@ -305,27 +347,32 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         if (!had && add.some(function (o) { return o.type === 'file'; })) { p.options = p.options.filter(function (o) { return o.type !== 'file'; }); }
         p.options = add.concat(p.options);
     }
-    function optionCard(o, i) {
+    function optionCardX(o, i, root, arr, tp) {
         var T = { text: 'Yazı alanı', file: 'Fotoğraf yükleme', date: 'Tarih', number: 'Sayı', color: 'Renk seçimi', select: 'Seçim listesi' };
-        var P = 'cur.options.' + i, h = '<div class="opt"><div class="opt-h"><input type="text" data-b="' + P + '.name" value="' + esc(o.name) + '" placeholder="Seçenek adı"><select data-b="' + P + '.type" data-re="1">' + Object.keys(T).map(function (k) { return '<option value="' + k + '"' + (o.type === k ? ' selected' : '') + '>' + T[k] + '</option>'; }).join('') + '</select>' +
+        var P = root + '.' + i, h = '<div class="opt"><div class="opt-h"><input type="text" data-b="' + P + '.name" value="' + esc(o.name) + '" placeholder="Seçenek adı"><select data-b="' + P + '.type" data-re="1">' + Object.keys(T).map(function (k) { return '<option value="' + k + '"' + (o.type === k ? ' selected' : '') + '>' + T[k] + '</option>'; }).join('') + '</select>' +
             '<label class="chk" style="margin:0"><input type="checkbox" data-b="' + P + '.required" data-bool="1"' + (o.required ? ' checked' : '') + '> Zorunlu</label>' +
-            '<button class="btn sm ico" data-a="omove" data-i="' + i + '" data-d="-1" ' + (i === 0 ? 'disabled' : '') + '>↑</button><button class="btn sm ico" data-a="omove" data-i="' + i + '" data-d="1" ' + (i === cur.options.length - 1 ? 'disabled' : '') + '>↓</button><button class="btn sm ico dng" data-a="odel" data-i="' + i + '">✕</button></div><div class="opt-b">';
+            '<button class="btn sm ico" data-a="omove" data-i="' + i + '"' + tp + ' data-d="-1" ' + (i === 0 ? 'disabled' : '') + '>↑</button><button class="btn sm ico" data-a="omove" data-i="' + i + '"' + tp + ' data-d="1" ' + (i === arr.length - 1 ? 'disabled' : '') + '>↓</button><button class="btn sm ico dng" data-a="odel" data-i="' + i + '"' + tp + '>✕</button></div><div class="opt-b">';
         if (o.type === 'color' || o.type === 'select') {
             var col = o.type === 'color';
-            var RL = col ? [['', 'Otomatik'], ['metal', 'Metal rengi'], ['stone', 'Taş / boncuk rengi']] : [['', 'Otomatik (adına göre)'], ['font', 'Yazı tipi seçimi'], ['chain', 'Zincir uzunluğu'], ['size', 'Ölçü / çap'], ['none', 'Önizlemeyi etkilemez']];
+            var RL = col ? [['', 'Otomatik'], ['metal', 'Metal rengi'], ['stone', 'Taş / boncuk rengi'], ['none', 'Önizlemeyi etkilemez']] : [['', 'Otomatik (adına göre)'], ['font', 'Yazı tipi seçimi'], ['chain', 'Zincir uzunluğu'], ['size', 'Ölçü / çap'], ['none', 'Önizlemeyi etkilemez']];
             h += '<label class="f" style="margin-bottom:10px"><span>Önizlemedeki görevi</span><select data-b="' + P + '.role" data-re="1">' + RL.map(function (r) { return '<option value="' + r[0] + '"' + ((o.role || '') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></label>';
             h += '<div class="vals ' + (col ? '' : 'sel') + '"><div class="vh">' + (col ? '<span style="width:38px">Renk</span>' : '') + '<span>Ad</span><span>Açıklama</span><span>Fiyat farkı</span><span></span></div>' + o.values.map(function (v, j) {
                 var VP = P + '.values.' + j;
-                return '<div class="v">' + (col ? '<input type="color" data-b="' + VP + '.hex" value="' + esc(/^#[0-9a-f]{6}$/i.test(v.hex) ? v.hex : '#cccccc') + '">' : '') + '<input type="text" data-b="' + VP + '.label" value="' + esc(v.label) + '" placeholder="' + (col ? 'Altın' : '45 cm') + '"><input type="text" data-b="' + VP + '.sub" value="' + esc(v.sub) + '" placeholder="isteğe bağlı">' + (!col && o.role === 'font' ? '<select data-b="' + VP + '.font">' + [['', 'Otomatik']].concat((window.STORE.fonts || []).map(function (f) { return [f.id, f.label]; })).map(function (f) { return '<option value="' + f[0] + '"' + ((v.font || '') === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select>' : '') +  '<div class="pre"><i>+₺</i><input type="number" data-num="1" step="1" data-b="' + VP + '.price" value="' + (v.price || 0) + '"></div><button class="btn sm ico dng" data-a="vdel" data-i="' + i + '" data-j="' + j + '">✕</button></div>';
-            }).join('') + '<button class="btn sm" data-a="vadd" data-i="' + i + '">+ ' + (col ? 'Renk' : 'Seçenek') + ' ekle</button></div>';
+                var vim = v.image ? '<img src="' + esc(img(v.image)) + '" alt="">' : '<span class="ph">' + ic('img') + '</span>';
+                var vxh = '<div class="vx"><span class="vthumb">' + vim + '</span><label class="btn sm" style="cursor:pointer">' + (v.image ? 'Görseli değiştir' : (col ? 'Bu renk için ana görsel' : 'Ana görsel')) + '<input type="file" accept="image/*" hidden data-a="upload" data-path="' + VP + '.image"></label>' + (v.image ? '<button class="btn sm dng" data-a="clearimg" data-path="' + VP + '.image">Kaldır</button>' : '') + '<label class="vf">Stok <input type="number" min="0" data-stk="1" data-b="' + VP + '.stock" value="' + (v.stock === undefined ? '' : v.stock) + '" placeholder="sınırsız"></label><label class="vf">Barkod / SKU <input type="text" data-b="' + VP + '.barcode" value="' + esc(v.barcode || '') + '"></label></div>', noX = !col && (o.role === 'font' || o.role === 'chain' || o.role === 'size');
+                return '<div class="vb">' + '<div class="v">' + (col ? '<input type="color" data-b="' + VP + '.hex" value="' + esc(/^#[0-9a-f]{6}$/i.test(v.hex) ? v.hex : '#cccccc') + '">' : '') + '<input type="text" data-b="' + VP + '.label" value="' + esc(v.label) + '" placeholder="' + (col ? 'Altın' : '45 cm') + '"><input type="text" data-b="' + VP + '.sub" value="' + esc(v.sub) + '" placeholder="isteğe bağlı">' + (!col && o.role === 'font' ? '<select data-b="' + VP + '.font">' + [['', 'Otomatik']].concat((window.STORE.fonts || []).map(function (f) { return [f.id, f.label]; })).map(function (f) { return '<option value="' + f[0] + '"' + ((v.font || '') === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select>' : '') +  '<div class="pre"><i>+₺</i><input type="number" data-num="1" step="1" data-b="' + VP + '.price" value="' + (v.price || 0) + '"></div><button class="btn sm ico dng" data-a="vdel" data-i="' + i + '"' + tp + ' data-j="' + j + '">✕</button></div>' + (noX ? '' : (col ? vxh : '<details class="vxd"' + (v.image || v.barcode || (v.stock !== undefined && v.stock !== '') ? ' open' : '') + '><summary>Görsel, stok, barkod</summary>' + vxh + '</details>')) + '</div>';
+            }).join('') + '<button class="btn sm" data-a="vadd" data-i="' + i + '"' + tp + '>+ ' + (col ? 'Renk' : 'Seçenek') + ' ekle</button></div>';
         } else {
             h += '<div class="grid2">' + fld(o.type === 'file' ? 'Yükleme alanı yazısı' : 'Örnek metin (placeholder)', P + '.placeholder') + (o.type === 'text' ? fld('Maksimum karakter', P + '.maxLength', { type: 'number', num: 1, min: 0, hint: '0 = sınırsız' }) : '') + '</div>' + fld('Yardım metni', P + '.help', { hint: 'Alanın altında küçük yazı olarak görünür.' });
         }
         return h + '</div></div>';
     }
 
+    function optionCard(o, i) { return optionCardX(o, i, 'cur.options', cur.options, ''); }
+    function OA(el) { return el.dataset.tp !== undefined ? S.previewTypes[+el.dataset.tp].opts : cur.options; }
+
     /* ---------- Çizim ---------- */
-    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/integration', 'Entegrasyon (API)', 'cog'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
+    var NAV = [['#/', 'Genel bakış', 'home'], ['#/products', 'Ürünler', 'tag'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/discounts', 'İndirimler', 'tag'], ['#/previews', 'Önizleme türleri', 'layout'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/integration', 'Entegrasyon (API)', 'cog'], ['#/reviews', 'Yorumlar', 'menu'], ['#/cats', 'Kategoriler', 'grid'], ['#/pages', 'Sayfalar ve bannerlar', 'grid'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog']];
     function shell() {
         $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
             '<nav class="side" id="side">' + NAV.map(function (n) { return '<a href="' + n[0] + '" data-nav="' + n[0] + '">' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
@@ -341,7 +388,7 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         else if ((m = h.match(/^#\/products\/(.+)$/))) { cur = S.products.filter(function (p) { return p.id === decodeURIComponent(m[1]); })[0]; view = cur ? 'product' : 'products'; }
         else if (h.indexOf('#/products') === 0) { view = 'products'; }
         else if (h.indexOf('#/cats') === 0) { view = 'cats'; } else if (h.indexOf('#/pages') === 0) { view = 'pages'; }
-        else if (h.indexOf('#/integration') === 0) { view = 'integration'; } else if (h.indexOf('#/trendyol') === 0) { view = 'trendyol'; } else if (h.indexOf('#/reviews') === 0) { view = 'reviews'; } else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
+        else if (h.indexOf('#/previews') === 0) { view = 'previews'; } else if (h.indexOf('#/integration') === 0) { view = 'integration'; } else if (h.indexOf('#/trendyol') === 0) { view = 'trendyol'; } else if (h.indexOf('#/reviews') === 0) { view = 'reviews'; } else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
         renderMain(view); window.scrollTo(0, 0);
     }
     var curView = 'dash';
@@ -361,6 +408,11 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
     }
 
     /* ---------- Olaylar ---------- */
+    var ENG = [['text|necklace', 'Zincir üzerinde yazı (kolye)'], ['text|bar', 'Dikey plaka — tarih / isim'], ['photo|round', 'Yuvarlak fotoğraf kolye'], ['photo|heart', 'Kalp fotoğraf kolye'], ['photo|locket', 'Kapaklı kolye (iki yüz: fotoğraf / yazı)'], ['text|plate', 'Bileklik isim plakası'], ['text|chainplate', 'Zincirli bileklik plakası'], ['photo|strap', 'Deri kayış + fotoğraf bileklik'], ['text|beads', 'Tesbih — harfli'], ['stones|beads', 'Tesbih — taş rengi'], ['none|', 'Önizleme yok']];
+    var PVDEF = [['necklace', 'Kolye — isim (zincir üzerinde)', 'text|necklace'], ['bar', 'Kolye — tarih plakası (dikey)', 'text|bar'], ['round', 'Kolye — yuvarlak fotoğraf', 'photo|round'], ['heart', 'Kolye — kalp fotoğraf', 'photo|heart'], ['locket', 'Kolye — kapaklı fotoğraf', 'photo|locket'], ['plate', 'Bileklik — isim plakası', 'text|plate'], ['chainplate', 'Zincir bileklik — isim plakası', 'text|chainplate'], ['strap', 'Bileklik — deri kayış + fotoğraf', 'photo|strap'], ['beads-text', 'Tesbih — isimli', 'text|beads'], ['beads-stones', 'Tesbih — taş rengi', 'stones|beads'], ['none', 'Önizleme yok', 'none|']];
+    function pvDefaults() { return PVDEF.map(function (d) { var q = d[2].split('|'); return { id: d[0], name: d[1], kind: q[0], shape: q[1], hidden: false, opts: [] }; }); }
+    function tplOf(p) { var pv = p.preview || {}, T = S.previewTypes || []; return T.filter(function (t) { return t.id === pv.tpl; })[0] || T.filter(function (t) { return t.kind === pv.kind && (t.shape || '') === (pv.shape || ''); })[0] || null; }
+    function pvSides(t) { var sd = t.sides || ['photo', 'photo']; return '<div class="grid2" style="margin-top:10px">' + [['Sol taraf', 0], ['Sağ taraf', 1]].map(function (x) { return '<label class="f"><span>Varsayılan: ' + x[0] + '</span><select data-tsd="' + x[1] + '">' + SIDEM.map(function (m) { return '<option value="' + m[0] + '"' + (sd[x[1]] === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>'; }
     var OPT = {
         text: function () { return { name: 'Yazılacak İsim', type: 'text', required: true, placeholder: 'Örn. Elif', maxLength: 12, help: 'Türkçe karakter kullanabilirsiniz.', values: [] }; },
         file: function () { return { name: 'Fotoğraf', type: 'file', required: true, placeholder: 'Fotoğrafınızı seçin', maxLength: 0, help: '', values: [] }; },
@@ -382,35 +434,50 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
             if (curView === 'editor') { if (window.__edSaved) { window.__edSaved(); } } else if (curNew) { curNew = false; location.hash = '#/products/' + cur.id; } else { renderMain(); }
         }).catch(function () { toast('Kaydedilemedi: depolama alanı dolu olabilir. Görselleri küçültün.'); });
     }
-    function syncVariants(p) {
-        var vs = (p.ty && p.ty.variants) || [], labs = vs.filter(function (v) { return v.label && v.label.trim(); }), nm = (p.variantName || 'Seçenek').trim() || 'Seçenek';
-        var idx = -1; p.options.forEach(function (o, k) { if (idx < 0 && o.type === 'select' && (o.variant || (o.name === nm && o.role === 'none'))) { idx = k; } });
-        if (labs.length < 2) { if (idx > -1 && p.options[idx].variant) { p.options.splice(idx, 1); } return; }
-        var prices = labs.map(function (v) { return +v.price || 0; }), minP = Math.min.apply(null, prices);
-        var vals = labs.map(function (v) { return { label: v.label.trim(), sub: '', price: Math.round(((+v.price || 0) - minP) * 100) / 100, hex: '', out: (+v.stock || 0) <= 0 }; });
-        var o = idx > -1 ? p.options[idx] : { name: nm, type: 'select', required: true, placeholder: '', maxLength: 0, help: '', role: 'none', values: [] };
-        o.name = nm; o.variant = true; o.values = vals; o.required = true; if (idx < 0) { p.options.unshift(o); }
-        p.price = minP; p.stock = vs.reduce(function (a, v) { return a + (+v.stock || 0); }, 0);
-    }
+    function trackedOpt(p) { var r = null; (p.options || []).forEach(function (o) { if (!r && (o.type === 'select' || o.type === 'color') && (o.values || []).some(function (v) { return v.stock !== undefined && v.stock !== ''; })) { r = o; } }); return r; }
+    function stockTracked(p) { return !!trackedOpt(p); }
+    function syncStock(p) { var o = trackedOpt(p); if (!o) { return; } p.stock = o.values.reduce(function (a, v) { return a + (v.stock === undefined || v.stock === '' ? 0 : (+v.stock || 0)); }, 0); }
     function onInput(e) {
         var el = e.target, b = el.dataset && el.dataset.b;
-        if (el.dataset && el.dataset.pv) { var q = el.value.split('|'); cur.preview = { kind: q[0], shape: q[1] }; if (q[1] === 'locket') { cur.preview.sides = ['photo', 'photo']; } syncSides(cur); mark(); renderMain(); return; }
+        if (el.dataset && el.dataset.pv) {
+            var tp = (S.previewTypes || []).filter(function (x) { return x.id === el.value; })[0]; if (!tp) { return; }
+            cur.preview = { kind: tp.kind, shape: tp.shape, tpl: tp.id }; if (tp.shape === 'locket' && tp.kind === 'photo') { cur.preview.sides = (tp.sides || ['photo', 'photo']).slice(); if (tp.photoFee) { cur.preview.photoFee = tp.photoFee; } if (tp.textFee) { cur.preview.textFee = tp.textFee; } }
+            syncSides(cur);
+            var add = (tp.opts || []).filter(function (o) { return !cur.options.some(function (x) { return x.name === o.name; }); });
+            if (add.length && confirm('"' + tp.name + '" şablonunun hazır seçenekleri (' + add.map(function (o) { return o.name; }).join(', ') + ') ürüne eklensin mi?')) { add.forEach(function (o) { cur.options.push(JSON.parse(JSON.stringify(o))); }); }
+            mark(); renderMain(); return;
+        }
+        if (el.dataset && el.dataset.pvt !== undefined) { var t0 = S.previewTypes[+el.dataset.pvt], q = el.value.split('|'); t0.kind = q[0]; t0.shape = q[1] || ''; mark(); renderMain(); return; }
+        if (el.dataset && el.dataset.tsd !== undefined) { var t1 = S.previewTypes[+el.dataset.tpi]; if (!t1.sides) { t1.sides = ['photo', 'photo']; } t1.sides[+el.dataset.tsd] = el.value; mark(); renderMain(); return; }
         if (el.dataset && el.dataset.sd !== undefined) { if (!cur.preview.sides) { cur.preview.sides = ['glyph', 'photo']; } cur.preview.sides[+el.dataset.sd] = el.value; syncSides(cur); mark(); renderMain(); return; }
         if (!b || (b.indexOf('cur.') === 0 && !cur)) { return; }
         var v = el.value;
         if (v === '__custom' && el.dataset.lp) { var u = prompt('Bağlantı adresi (örn. /urunler/?kategori=kolye veya https://…):', ''); if (!u) { renderMain(); return; } v = u.trim(); setp(b, v); mark(); renderMain(); return; }
         if (el.dataset.bool) { v = el.type === 'checkbox' ? el.checked : v === '1'; }
+        else if (el.dataset.stk) { v = el.value === '' ? '' : Math.max(0, parseInt(el.value, 10) || 0); }
         else if (el.dataset.num) { v = parseFloat(v); if (isNaN(v)) { v = 0; } }
         else if (el.dataset.lines) { v = v.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
-        setp(b, v); mark();
-        if (/^cur\.ty\.variants\.\d+\./.test(b) || b === 'cur.variantName') { syncVariants(cur); }
+        setp(b, v); mark(); if (el.dataset.stk) { syncStock(cur); }
         if (/^cur\.preview\.(photo|text)Fee$/.test(b)) { syncSides(cur); }
-        var tm = b.match(/^cur\.options\.(\d+)\.type$/);
-        if (tm) { var oo = cur.options[tm[1]]; if ((v === 'color' || v === 'select') && !oo.values.length) { oo.values = OPT[v]().values; } }
+        var tm = b.match(/^(cur\.options|S\.previewTypes\.\d+\.opts)\.\d+\.type$/);
+        if (tm) { var oo = getp(b.replace(/\.type$/, '')); if (oo && (v === 'color' || v === 'select') && !(oo.values || []).length) { oo.values = OPT[v]().values; } }
         if (el.dataset.re && e.type === 'change') { renderMain(); }
     }
+    function bulk(el) {
+        var a = el.dataset.a, ids = Object.keys(q.sel), done = function (m) { return persist().then(function () { toast(m); $('#plist').innerHTML = prodTable(); }); };
+        if (a === 'psall') { var l = prodFiltered(); if (el.checked) { l.forEach(function (p) { q.sel[p.id] = 1; }); } else { l.forEach(function (p) { delete q.sel[p.id]; }); } $('#plist').innerHTML = prodTable(); return; }
+        if (a === 'bclear') { q.sel = {}; $('#plist').innerHTML = prodTable(); return; }
+        if (a === 'pclear') { q.s = q.st = q.cat = q.src = ''; renderMain(); return; }
+        if (!ids.length) { return; }
+        var pick = S.products.filter(function (p) { return q.sel[p.id]; });
+        if (a === 'bpub') { pick.forEach(function (p) { p.active = true; }); done(pick.length + ' ürün yayına alındı.'); }
+        else if (a === 'bdraft') { pick.forEach(function (p) { p.active = false; }); done(pick.length + ' ürün taslağa alındı.'); }
+        else if (a === 'bdel') { if (!confirm(pick.length + ' ürün kalıcı olarak silinsin mi? Bu işlem geri alınamaz.')) { return; } S.products = S.products.filter(function (p) { return !q.sel[p.id]; }); q.sel = {}; done(pick.length + ' ürün silindi.'); }
+    }
     function onClick(e) {
+        if (e.target.closest('[data-nogo]')) { var ck = e.target.closest('[data-psel]'); if (ck) { if (ck.checked) { q.sel[ck.dataset.psel] = 1; } else { delete q.sel[ck.dataset.psel]; } $('#plist').innerHTML = prodTable(); } return; }
         var go = e.target.closest('[data-go]'); if (go) { location.hash = go.dataset.go; return; }
+        var ba = e.target.closest('[data-a]'); if (ba && /^(psall|bpub|bdraft|bdel|bclear|pclear)$/.test(ba.dataset.a)) { bulk(ba); return; }
         var tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; renderMain(); return; }
         var dt = e.target.closest('[data-dtab]'); if (dt) { dtab = dt.dataset.dtab; renderMain(); return; }
         var el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT') { return; }
@@ -420,14 +487,16 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         if (a === 'logout') { try { sessionStorage.removeItem('sa-admin'); } catch (x) { } location.reload(); return; }
         var changed = true;
         if (a === 'imove') { move(cur.images, i, d); } else if (a === 'idel') { cur.images.splice(i, 1); }
-        else if (a === 'oadd') { cur.options.push(OPT[el.dataset.t]()); }
-        else if (a === 'odel') { if (!confirm('Bu seçenek silinsin mi?')) { return; } cur.options.splice(i, 1); }
-        else if (a === 'omove') { move(cur.options, i, d); }
-        else if (a === 'vrdel') { cur.ty.variants.splice(+el.dataset.i, 1); syncVariants(cur); renderMain(); mark(); return; }
-        else if (a === 'vradd') { cur.ty.variants.push({ barcode: '', label: '', stock: 10, price: cur.price || 0 }); mark(); renderMain(); return; }
-        else if (a === 'vquick') { var q = ($('#vq').value || '').split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!q.length) { toast('Virgülle ayırarak adları yazın.'); return; } q.forEach(function (n) { cur.ty.variants.push({ barcode: '', label: n, stock: 10, price: cur.price || 0 }); }); syncVariants(cur); mark(); renderMain(); return; }
-        else if (a === 'vadd') { var o = cur.options[i]; o.values.push({ label: '', sub: '', price: 0, hex: o.type === 'color' ? '#cccccc' : '' }); }
-        else if (a === 'vdel') { cur.options[i].values.splice(parseInt(el.dataset.j, 10), 1); }
+        else if (a === 'pvtadd') { S.previewTypes.push({ id: 't' + Date.now().toString(36), name: 'Yeni önizleme türü', kind: 'text', shape: 'necklace', hidden: false, opts: [] }); }
+        else if (a === 'pvtdel') { var tt0 = S.previewTypes[i]; if (!confirm('"' + tt0.name + '" silinsin mi? Bu türü kullanan ürünler çizimlerini korur.')) { return; } S.products.forEach(function (pp) { if (pp.preview && pp.preview.tpl === tt0.id) { delete pp.preview.tpl; } }); S.previewTypes.splice(i, 1); }
+        else if (a === 'pvtdup') { var c0 = JSON.parse(JSON.stringify(S.previewTypes[i])); c0.id = 't' + Date.now().toString(36); c0.name += ' (kopya)'; S.previewTypes.splice(i + 1, 0, c0); }
+        else if (a === 'pvtmove') { move(S.previewTypes, i, d); }
+        else if (a === 'pvtreset') { pvDefaults().forEach(function (t) { if (!S.previewTypes.some(function (x) { return x.id === t.id; })) { S.previewTypes.push(t); } }); }
+        else if (a === 'oadd') { OA(el).push(OPT[el.dataset.t]()); }
+        else if (a === 'odel') { if (!confirm('Bu seçenek silinsin mi?')) { return; } OA(el).splice(i, 1); }
+        else if (a === 'omove') { move(OA(el), i, d); }
+        else if (a === 'vadd') { var o = OA(el)[i]; o.values.push({ label: '', sub: '', price: 0, hex: o.type === 'color' ? '#cccccc' : '' }); }
+        else if (a === 'vdel') { OA(el)[i].values.splice(parseInt(el.dataset.j, 10), 1); }
         else if (a === 'lmove') { move(getp(path), i, d); } else if (a === 'ldel') { getp(path).splice(i, 1); } else if (a === 'ladd') { getp(path).push({ label: '', url: '/' }); }
         else if (a === 'clearimg') { setp(path, ''); }
         else if (a === 'radd') { S.cms.reviews.push({ name: 'Müşteri', text: '', stars: 5 }); }
@@ -874,12 +943,23 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         if (window.XLSX) { return Promise.resolve(); }
         return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = function () { rej(new Error('Excel okuyucu yüklenemedi. İnternet bağlantınızı kontrol edin veya dosyayı CSV olarak kaydedip yükleyin.')); }; document.head.appendChild(s); });
     }
+    function bestSheet(wb) {
+        var best = null;
+        wb.SheetNames.forEach(function (n) {
+            var aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }), hr = -1, sc = 0;
+            for (var i = 0; i < Math.min(aoa.length, 20); i++) { var c = aoa[i].filter(function (x) { return /barkod|barcode|modelkodu|ürünadı|urunadi|fiyat|stok|görsel|gorsel|renk|beden|kategori|marka|yorum|puan/.test(norm(x)); }).length; if (c > sc) { sc = c; hr = i; } }
+            if (hr > -1 && (!best || sc > best.sc)) { best = { sc: sc, aoa: aoa, hr: hr }; }
+        });
+        if (!best) { return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }); }
+        var used = {}, hd = best.aoa[best.hr].map(function (x, i) { var n = String(x == null ? '' : x).trim() || 'Sütun ' + (i + 1); if (used[n]) { used[n]++; n += ' ' + used[n]; } else { used[n] = 1; } return n; });
+        return best.aoa.slice(best.hr + 1).filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); }).map(function (r) { var o = {}; hd.forEach(function (h, i) { o[h] = r[i] == null ? '' : r[i]; }); return o; });
+    }
     function readTable(file) {
         return new Promise(function (res, rej) {
             var fr = new FileReader();
             if (/\.(csv|tsv|txt)$/i.test(file.name)) { fr.onload = function () { res(parseCSV(fr.result)); }; fr.readAsText(file, 'utf-8'); }
             else if (/\.json$/i.test(file.name)) { fr.onload = function () { try { var j = JSON.parse(fr.result); res(Array.isArray(j) ? j : (j.content || j.reviews || j.data || [])); } catch (e) { rej(new Error('JSON okunamadı.')); } }; fr.readAsText(file, 'utf-8'); }
-            else { fr.onload = function () { loadXLSX().then(function () { var wb = XLSX.read(fr.result, { type: 'array' }); res(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })); }).catch(rej); }; fr.readAsArrayBuffer(file); }
+            else { fr.onload = function () { loadXLSX().then(function () { var wb = XLSX.read(fr.result, { type: 'array' }); res(bestSheet(wb)); }).catch(rej); }; fr.readAsArrayBuffer(file); }
         });
     }
     function colFinder(rows) {
@@ -891,54 +971,100 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
     function imgUrl(u) { u = String(u || '').trim(); if (!u) { return ''; } if (/^https?:/.test(u)) { return u; } if (u.charAt(0) === '/') { return 'https://cdn.dsmcdn.com' + u; } return ''; }
     function guessCat(txt) { txt = norm(txt); var m = { kolye: 'kolyeler', bileklik: 'bileklikler', tesbih: 'tesbihler', set: 'hediye-setleri' }; for (var k in m) { if (txt.indexOf(k) > -1 && S.cats.some(function (c) { return c.slug === m[k]; })) { return m[k]; } } return S.cats.length ? S.cats[0].slug : ''; }
 
-    function groupProducts(rows) {
-        var f = colFinder(rows), C = {
-            barcode: f(['barkod', 'barcode']), model: f(['modelkodu', 'productmainid', 'modelcode', 'ürünanakodu', 'anakod']), stockCode: f(['stokkodu', 'stockcode']), name: f(['ürünadı', 'urunadi', 'ürünismi', 'başlık', 'baslik', 'title', 'productname']),
-            desc: f(['ürünaçıklaması', 'urunaciklamasi', 'açıklama', 'aciklama', 'description']), list: f(['piyasasatışfiyatı', 'piyasasatisfiyati', 'listprice', 'listefiyat', 'piyasa']), sale: f(['trendyoldasatılacakfiyat', 'trendyoldasatilacakfiyat', 'saleprice', 'satışfiyatı', 'satisfiyati', 'fiyat'], /piyasa|list/),
-            stock: f(['ürünstokadedi', 'stokadedi', 'quantity', 'stok', 'adet']), cat: f(['kategori', 'categoryname']), color: f(['renk', 'color']), size: f(['beden', 'size']), url: f(['ürünlinki', 'urunlinki', 'productunurl', 'producturl', 'url', 'link']), cid: f(['içerikid', 'contentid', 'productcontentid'])
+    var TYF = [['barcode', 'Barkod'], ['model', 'Model kodu (varyantları birleştirir)'], ['stockCode', 'Stok kodu'], ['name', 'Ürün adı'], ['desc', 'Açıklama'], ['sale', 'Satış fiyatı'], ['list', 'Piyasa / liste fiyatı'], ['stock', 'Stok adedi'], ['cat', 'Kategori'], ['url', 'Ürün linki'], ['cid', 'İçerik ID']];
+    var HEXN = { altin: '#d4af37', gold: '#d4af37', sari: '#e6c84a', gumus: '#c0c0c0', silver: '#c0c0c0', rose: '#e0a899', roze: '#e0a899', siyah: '#1a1a1a', black: '#1a1a1a', beyaz: '#ffffff', white: '#ffffff', kirmizi: '#c0392b', mavi: '#2c6ecb', yesil: '#2e8b57', mor: '#7e57c2', pembe: '#f48fb1', turuncu: '#f39c12', kahverengi: '#7b4a2b', gri: '#9e9e9e', lacivert: '#1f2a5a', bordo: '#7b1e3a', bej: '#d8c3a5', turkuaz: '#30b8b0', celik: '#b9bec5', bronz: '#b0763c', antrasit: '#3c3f44' };
+    function guessHex(l) { var n = norm(l).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ü/g, 'u'); for (var k in HEXN) { if (n.indexOf(k) > -1) { return HEXN[k]; } } return '#cccccc'; }
+    function looksImg(v) { v = String(v == null ? '' : v); return /https?:\/\/\S+\.(jpe?g|png|webp|gif)(\?\S*)?/i.test(v) || /https?:\/\/[^\s,|;]*(dsmcdn|cdn)[^\s,|;]*/i.test(v); }
+    function autoMap(rows) {
+        var keys = rows.length ? Object.keys(rows[0]) : [], f = colFinder(rows), C = {
+            barcode: f(['barkod', 'barcode']), model: f(['modelkodu', 'productmainid', 'modelcode', 'ürünanakodu', 'anakod']), stockCode: f(['stokkodu', 'stockcode', 'sku']), name: f(['ürünadı', 'urunadi', 'ürünismi', 'başlık', 'baslik', 'title', 'productname', 'ürün']),
+            desc: f(['ürünaçıklaması', 'urunaciklamasi', 'açıklama', 'aciklama', 'description']), list: f(['piyasasatışfiyatı', 'piyasasatisfiyati', 'listprice', 'listefiyat', 'piyasa']),
+            sale: f(['trendyoldasatılacakfiyat', 'trendyoldasatilacakfiyat', 'saleprice', 'satışfiyatı', 'satisfiyati', 'indirimlifiyat', 'fiyat', 'price'], /piyasa|list|kdvoran/),
+            stock: f(['ürünstokadedi', 'stokadedi', 'stoksayisi', 'stokmiktari', 'quantity', 'stok', 'adet', 'miktar'], /kod/), cat: f(['kategoriismi', 'kategori', 'categoryname']), url: f(['ürünlinki', 'urunlinki', 'productunurl', 'producturl', 'url', 'link']), cid: f(['içerikid', 'contentid', 'productcontentid'])
         };
-        var imgCols = rows.length ? Object.keys(rows[0]).filter(function (k) { return /^(görsel|gorsel|image|resim|fotoğraf|foto)/.test(norm(k)) || norm(k) === 'images'; }) : [];
-        var g = {}, order = [];
-        rows.forEach(function (r) {
-            var key = (C.model && String(r[C.model]).trim()) || (C.barcode && String(r[C.barcode]).trim()) || (C.name && String(r[C.name]).trim()); if (!key) { return; }
-            var o = g[key]; if (!o) { o = g[key] = { key: key, name: C.name ? String(r[C.name]).trim() : key, desc: C.desc ? strip(r[C.desc]) : '', cat: C.cat ? String(r[C.cat]) : '', images: [], variants: [], url: C.url ? String(r[C.url]).trim() : '', cid: C.cid ? String(r[C.cid]).trim() : '', model: C.model ? String(r[C.model]).trim() : '', stockCode: C.stockCode ? String(r[C.stockCode]).trim() : '' }; order.push(key); }
-            imgCols.forEach(function (k) { String(r[k]).split(/[\s,|]+/).forEach(function (u) { u = imgUrl(u); if (u && o.images.indexOf(u) < 0) { o.images.push(u); } }); });
-            var lab = [C.color && r[C.color], C.size && r[C.size]].filter(function (x) { return x && String(x).trim(); }).join(' / ');
-            if (C.name) { o.names = o.names || []; o.names.push(String(r[C.name]).trim()); }
-            o.variants.push({ barcode: C.barcode ? String(r[C.barcode]).trim() : '', label: lab, stock: C.stock ? Math.max(0, Math.round(num(r[C.stock]))) : 0, price: C.sale ? num(r[C.sale]) : 0, list: C.list ? num(r[C.list]) : 0 });
+        if (!C.sale && C.list) { C.sale = C.list; }
+        var imgCols = keys.filter(function (k) {
+            if (/^(görsel|gorsel|image|resim|fotoğraf|foto|photo|picture|img)/.test(norm(k)) || norm(k) === 'images') { return true; }
+            var vals = rows.slice(0, 60).map(function (r) { return r[k]; }).filter(function (x) { return String(x == null ? '' : x).trim() !== ''; });
+            return vals.length > 0 && vals.filter(looksImg).length / vals.length > .5;
+        });
+        var varCols = keys.filter(function (k) { var n = norm(k); return /^(renk|color|beden|size|boyut|ebat|olcu|ölçü|numara|uzunluk|zincir|tas|taş|materyal|varyant|variant|secenek|seçenek)/.test(n) && !/kodu|id$/.test(n) && imgCols.indexOf(k) < 0 && !/(modelkodu)/.test(n); });
+        return { col: C, imgCols: imgCols, varCols: varCols, group: C.model ? 'modelname' : 'name' };
+    }
+    function splitUrls(v) { return String(v == null ? '' : v).split(/[\s,|;]+/).map(imgUrl).filter(Boolean); }
+    function groupProducts(rows, am) {
+        var C = am.col, g = {}, order = [], g0 = am.group;
+        function cell(r, k) { return k && r[k] != null ? String(r[k]).trim() : ''; }
+        function lw(x) { return ' ' + String(x == null ? '' : x).toLocaleLowerCase('tr').replace(/[^a-z0-9ğüşöçı]+/g, ' ').trim() + ' '; }
+        function baseName(r, nm) { var n = lw(nm); am.varCols.forEach(function (k) { var v = lw(cell(r, k)); if (v.trim()) { n = n.split(v).join(' '); } }); return n.replace(/\s+/g, ' ').trim(); }
+        rows.forEach(function (r, ri) {
+            var bc = cell(r, C.barcode), nm = cell(r, C.name), key = g0 === 'row' ? 'r' + ri : (g0 === 'modelname' && cell(r, C.model) && (cell(r, C.model) + '|' + baseName(r, nm))) || (g0 === 'model' && cell(r, C.model)) || (g0 === 'name' && nm && norm(nm)) || cell(r, C.model) || bc || nm; if (!key) { return; }
+            var o = g[key]; if (!o) { o = g[key] = { key: key, name: nm || key, desc: strip(cell(r, C.desc)), cat: cell(r, C.cat), images: [], variants: [], url: cell(r, C.url), cid: cell(r, C.cid), model: cell(r, C.model), stockCode: cell(r, C.stockCode), names: [], attrs: {} }; order.push(key); }
+            var ims = []; am.imgCols.forEach(function (k) { splitUrls(r[k]).forEach(function (u) { if (ims.indexOf(u) < 0) { ims.push(u); } }); });
+            ims.forEach(function (u) { if (o.images.indexOf(u) < 0) { o.images.push(u); } });
+            var at = {}; am.varCols.forEach(function (k) { var v = cell(r, k); if (v) { at[k] = v; (o.attrs[k] = o.attrs[k] || {})[v] = 1; } });
+            if (nm) { o.names.push(nm); }
+            if (!o.desc) { o.desc = strip(cell(r, C.desc)); }
+            o.variants.push({ barcode: bc, attrs: at, label: am.varCols.map(function (k) { return at[k]; }).filter(Boolean).join(' / '), stock: C.stock ? Math.max(0, Math.round(num(r[C.stock]))) : 0, price: C.sale ? num(r[C.sale]) : 0, list: C.list ? num(r[C.list]) : 0, images: ims });
         });
         order.forEach(function (k) {
-            var o = g[k]; if (o.variants.length > 1 && o.names && o.names.length > 1) {
-                var w = o.names[0].split(/\s+/), i = 0; while (i < w.length && o.names.every(function (n) { return n.split(/\s+/)[i] === w[i]; })) { i++; }
-                if (i >= 2) { o.name = w.slice(0, i).join(' '); }
-            }
+            var o = g[k];
+            if (o.variants.length > 1 && o.names.length > 1) { var w = o.names[0].split(/\s+/), i = 0; while (i < w.length && o.names.every(function (n) { return n.split(/\s+/)[i] === w[i]; })) { i++; } if (i >= 2) { o.name = w.slice(0, i).join(' '); } }
+            o.varyCols = Object.keys(o.attrs).filter(function (c) { return Object.keys(o.attrs[c]).length > 1; });
         });
-        return { list: order.map(function (k) { return g[k]; }), found: C };
+        return { list: order.map(function (k) { return g[k]; }) };
+    }
+    function buildVariantOption(g, minP) {
+        var vs = g.variants.filter(function (v) { return v.label || v.barcode; }); if (g.variants.length < 2) { return null; }
+        var vc = g.varyCols, one = vc.length === 1, name = 'Seçenek', type = 'select';
+        if (one) { name = vc[0].replace(/\s+/g, ' ').trim(); name = name.charAt(0).toLocaleUpperCase('tr') + name.slice(1); type = /renk|color/i.test(vc[0]) ? 'color' : 'select'; }
+        var seen = {}, firstImgs = g.variants.map(function (v) { return v.images[0] || ''; }), distinct = firstImgs.filter(function (x, i) { return x && firstImgs.indexOf(x) === i; }).length > 1;
+        var values = g.variants.map(function (v, i) {
+            var lab = (one ? v.attrs[vc[0]] : v.label) || ('Seçenek ' + (i + 1)); if (seen[lab]) { lab += ' (' + (v.barcode || (i + 1)) + ')'; } seen[lab] = 1;
+            var o = { label: lab, sub: '', price: Math.round(((v.price || minP) - minP) * 100) / 100, hex: type === 'color' ? guessHex(lab) : '', stock: v.stock, barcode: v.barcode };
+            if (distinct && v.images[0]) { o.image = v.images[0]; } return o;
+        });
+        return { name: name, type: type, required: true, placeholder: '', maxLength: 0, help: '', role: 'none', values: values, ty: true };
+    }
+    function vrefs(p) { var out = []; (p.options || []).forEach(function (o) { if (o.type !== 'select' && o.type !== 'color') { return; } (o.values || []).forEach(function (v) { if (v.barcode) { out.push({ o: o, v: v }); } }); }); return out; }
+    function allBarcodes(p) { var t = p.ty || {}; return [t.barcode].concat(vrefs(p).map(function (r) { return r.v.barcode; })).filter(Boolean); }
+    function setVAbs(p, r, abs) {
+        var o = r.o, a = o.values.map(function (v) { return (v === r.v ? abs : (+p.price || 0) + (+v.price || 0)); }), mn = Math.min.apply(null, a);
+        p.price = Math.round(mn * 100) / 100; o.values.forEach(function (v, i) { v.price = Math.round((a[i] - mn) * 100) / 100; });
     }
     function findExisting(g) {
         return S.products.filter(function (p) {
-            var t = p.ty || {}, bc = [t.barcode].concat((t.variants || []).map(function (v) { return v.barcode; })).filter(Boolean);
-            return (g.fid && t.finsateId === g.fid) || (g.cid && t.contentId === g.cid) || (g.model && t.modelCode === g.model) || g.variants.some(function (v) { return v.barcode && bc.indexOf(v.barcode) > -1; });
+            var t = p.ty || {}, bc = allBarcodes(p);
+            return (g.fid && t.finsateId === g.fid) || (g.cid && t.contentId === g.cid) || (g.model && !g.variants.some(function (v) { return v.barcode; }) && t.modelCode === g.model) || g.variants.some(function (v) { return v.barcode && bc.indexOf(v.barcode) > -1; });
         })[0];
     }
+    function regroup() { ty.groups = groupProducts(ty.rows, ty.am).list; ty.sel = {}; ty.groups.forEach(function (g, i) { ty.sel[i] = true; }); }
     function applyImport() {
         var made = 0, upd = 0, skip = 0;
         ty.groups.forEach(function (g, gi) {
             if (!ty.sel[gi]) { skip++; return; }
-            var ex = findExisting(g), vs = g.variants, minP = Math.min.apply(null, vs.map(function (v) { return v.price || Infinity; })); if (!isFinite(minP)) { minP = 0; }
+            var ex = findExisting(g), vs = g.variants, prs = vs.map(function (v) { return v.price; }).filter(function (x) { return x > 0; }), minP = prs.length ? Math.min.apply(null, prs) : 0;
             var maxL = Math.max.apply(null, vs.map(function (v) { return v.list || 0; })), stock = vs.reduce(function (a, v) { return a + v.stock; }, 0);
-            var tyd = { barcode: vs.length === 1 ? vs[0].barcode : '', modelCode: g.model, stockCode: g.stockCode, contentId: g.cid, url: g.url, variants: vs.map(function (v) { return { barcode: v.barcode, label: v.label, stock: v.stock, price: v.price }; }) }; if (g.fid) { tyd.finsateId = g.fid; }
+            var tyd = { barcode: vs.length === 1 ? vs[0].barcode : '', modelCode: g.model, stockCode: g.stockCode, contentId: g.cid, url: g.url }; if (g.fid) { tyd.finsateId = g.fid; }
+            var vopt = buildVariantOption(g, minP);
             if (ex) {
                 if (ty.mode === 'skip') { skip++; return; }
-                ex.price = minP || ex.price; ex.compare = maxL > (minP || 0) ? maxL : 0; ex.stock = stock;
-                ex.ty = Object.assign(ex.ty || {}, tyd);
-                if (ty.mode === 'all') { ex.name = g.name || ex.name; if (g.desc) { ex.description = g.desc; ex.short = g.desc.split('\n')[0].slice(0, 160); } if (g.images.length) { ex.images = g.images; } }
+                ex.ty = Object.assign(ex.ty || {}, tyd); delete ex.ty.variants;
+                if (ty.mode === 'all') {
+                    ex.name = g.name || ex.name; if (g.desc) { ex.description = g.desc; ex.short = g.desc.split('\n')[0].slice(0, 160); } if (g.images.length) { ex.images = g.images; }
+                    ex.options = (ex.options || []).filter(function (o) { return !o.ty; }); if (vopt) { ex.options.unshift(vopt); }
+                    ex.price = minP || ex.price; ex.compare = maxL > (minP || 0) ? maxL : 0; ex.stock = stock;
+                } else {
+                    var refs = vrefs(ex), hit = 0;
+                    vs.forEach(function (v) { var r = v.barcode && refs.filter(function (x) { return x.v.barcode === v.barcode; })[0]; if (r) { r.v.stock = v.stock; if (v.price) { setVAbs(ex, r, v.price); } hit++; } });
+                    if (hit) { syncStock(ex); } else { ex.price = minP || ex.price; ex.stock = stock; }
+                    if (maxL) { ex.compare = maxL > ex.price ? maxL : 0; }
+                }
                 upd++; return;
             }
             var p = blank(); var base = slugify(g.name || g.key), id = base || 'urun', n = 2; while (S.products.some(function (x) { return x.id === id; })) { id = base + '-' + n++; }
             p.id = id; p.name = g.name; p.category = ty.map[g.cat] || guessCat(g.cat + ' ' + g.name); p.price = minP; p.compare = maxL > minP ? maxL : 0; p.stock = stock; p.images = g.images; p.description = g.desc; p.short = g.desc.split('\n')[0].slice(0, 160); p.badge = ''; p.highlights = []; p.ty = tyd; p.preview = { kind: 'none', shape: '' };
-            var labs = vs.filter(function (v) { return v.label; });
-            if (labs.length > 1) { p.options.push({ name: 'Seçenek', type: 'select', required: true, placeholder: '', maxLength: 0, help: '', role: 'none', values: labs.map(function (v) { return { label: v.label, sub: '', price: Math.round((v.price - minP) * 100) / 100, hex: '' }; }) }); }
+            if (vopt) { p.options.push(vopt); }
             S.products.unshift(p); made++;
         });
         persist().then(function () { unmark(); ty.result = made + ' yeni ürün eklendi, ' + upd + ' ürün güncellendi' + (skip ? ', ' + skip + ' atlandı' : '') + '. Mağazada görünür.'; ty.rows = null; ty.groups = null; drawTy(); });
@@ -953,7 +1079,7 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         rows.forEach(function (r) {
             var text = C.text ? String(r[C.text]).trim() : ''; if (ty.onlyText && !text) { return; }
             var st = Math.max(1, Math.min(5, Math.round(num(C.stars ? r[C.stars] : 5)) || 5)), pid = '', bc = C.barcode ? String(r[C.barcode]).trim() : '', md = C.model ? String(r[C.model]).trim() : '', cid = C.cid ? String(r[C.cid]).trim() : '', pn = C.pname ? norm(r[C.pname]) : '';
-            var pr = S.products.filter(function (p) { var t = p.ty || {}, bcs = [t.barcode].concat((t.variants || []).map(function (v) { return v.barcode; })); return (bc && bcs.indexOf(bc) > -1) || (md && t.modelCode === md) || (cid && t.contentId === cid) || (pn && (norm(p.name) === pn || (pn.length > 12 && (norm(p.name).indexOf(pn) > -1 || pn.indexOf(norm(p.name)) > -1)))); })[0];
+            var pr = S.products.filter(function (p) { var t = p.ty || {}, bcs = allBarcodes(p); return (bc && bcs.indexOf(bc) > -1) || (md && t.modelCode === md) || (cid && t.contentId === cid) || (pn && (norm(p.name) === pn || (pn.length > 12 && (norm(p.name).indexOf(pn) > -1 || pn.indexOf(norm(p.name)) > -1)))); })[0];
             var d = C.date ? r[C.date] : ''; if (typeof d === 'number') { d = new Date(Math.round((d - 25569) * 86400000)).toISOString().slice(0, 10); } else { var m = String(d).match(/(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/); d = m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : (String(d).match(/^\d{4}-\d{2}-\d{2}/) || [''])[0]; }
             var nm = C.user ? String(r[C.user]) : '';
             out.push({ pid: pr ? pr.id : '', matched: !!pr, name: ty.mask ? maskName(nm) : (nm || 'Müşteri'), stars: st, text: text, date: d, rid: C.id ? String(r[C.id]) : '' });
@@ -973,9 +1099,9 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
     function exportRows() {
         var out = [], skipped = 0;
         S.products.forEach(function (p) {
-            var t = p.ty || {}, vs = t.variants || [];
-            if (vs.length > 1) { vs.forEach(function (v) { if (v.barcode) { out.push([v.barcode, t.stockCode || '', p.name + (v.label ? ' - ' + v.label : ''), v.stock, p.compare || '', v.price]); } }); }
-            else if (t.barcode || (vs[0] && vs[0].barcode)) { out.push([t.barcode || vs[0].barcode, t.stockCode || '', p.name, p.active ? p.stock : 0, p.compare || '', p.price]); }
+            var t = p.ty || {}, refs = vrefs(p);
+            if (refs.length) { refs.forEach(function (r) { var st = r.v.stock === undefined || r.v.stock === '' ? p.stock : r.v.stock; out.push([r.v.barcode, t.stockCode || '', p.name + ' - ' + r.v.label, p.active === false ? 0 : st, p.compare || '', Math.round(((+p.price || 0) + (+r.v.price || 0)) * 100) / 100]); }); }
+            else if (t.barcode) { out.push([t.barcode, t.stockCode || '', p.name, p.active === false ? 0 : p.stock, p.compare || '', p.price]); }
             else { skipped++; }
         });
         return { rows: out, skipped: skipped };
@@ -991,15 +1117,23 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         if (ty.err) { h += '<div class="note" style="background:#fde8e6;border-color:#f3b8b2;color:#8f1d12">' + esc(ty.err) + '</div>'; }
         var drop = function (id, label, hint) { return '<div class="card"><h2>' + label + '</h2><p class="sub">' + hint + '</p><label class="btn pri" style="cursor:pointer">Dosya seç (.xlsx, .csv, .json)<input type="file" id="' + id + '" accept=".xlsx,.xls,.csv,.tsv,.txt,.json" hidden></label>' + (ty.file ? ' <span class="sub">' + esc(ty.file) + '</span>' : '') + '</div>'; };
         if (ty.tab === 'products') {
-            h += drop('ty-file', 'Trendyol ürün listesi', 'Trendyol satıcı panelinde <b>Ürünlerim</b> sayfasından ürün listesini Excel olarak dışa aktarın ve buraya yükleyin. Sütunlar (barkod, ürün adı, fiyat, stok, görseller…) otomatik tanınır. Aynı model koduna sahip varyantlar tek ürün olur.');
+            h += drop('ty-file', 'Trendyol ürün listesi', 'Trendyol satıcı panelinde <b>Ürünlerim</b> sayfasından ürün listesini Excel olarak dışa aktarın ve buraya yükleyin. Sütunlar (barkod, ürün adı, fiyat, stok, görseller…) otomatik tanınır. Aynı model kodu ve aynı ürün adına sahip satırlar tek ilan (renk/beden seçeneği) olur; farklı ürünler ayrı ayrı alınır.');
             if (ty.groups) {
                 var cats = {}; ty.groups.forEach(function (g) { cats[g.cat] = 1; });
+                var keys0 = ty.rows && ty.rows.length ? Object.keys(ty.rows[0]) : [], am = ty.am, warn = [];
+                if (!am.col.sale) { warn.push('Fiyat sütunu bulunamadı'); } if (!am.col.stock) { warn.push('Stok sütunu bulunamadı'); } if (!am.imgCols.length) { warn.push('Görsel sütunu bulunamadı'); }
+                var nImg = ty.groups.reduce(function (a, g) { return a + g.images.length; }, 0), nVar = ty.groups.filter(function (g) { return g.variants.length > 1; }).length;
+                h += '<div class="card"><h2>Sütun eşleştirme <span class="sp"></span><span class="tag">' + keys0.length + ' sütun · ' + ty.rows.length + ' satır</span></h2>' + (warn.length ? '<div class="note" style="background:#fde8e6;border-color:#f3b8b2;color:#8f1d12"><b>' + warn.join(' · ') + '.</b> Aşağıdan doğru sütunu seçin.</div>' : '<p class="sub">Sütunlar otomatik tanındı. Yanlış olan varsa değiştirin; liste anında güncellenir. Şu an <b>' + ty.groups.length + '</b> ürün, <b>' + nVar + '</b> tanesi varyantlı, toplam <b>' + nImg + '</b> görsel okundu.</p>') +
+                    '<div class="grid3">' + TYF.map(function (f) { return '<label class="f"><span>' + f[1] + '</span><select data-tycol="' + f[0] + '"><option value="">— yok —</option>' + keys0.map(function (k) { return '<option value="' + esc(k) + '"' + (am.col[f[0]] === k ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>' +
+                    '<h3 style="font-size:14px;margin:14px 0 6px">Görsel sütunları</h3><div class="chips2">' + keys0.map(function (k) { return '<label class="chk"><input type="checkbox" data-tyimg="' + esc(k) + '"' + (am.imgCols.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(k) + '</label>'; }).join('') + '</div>' +
+                    '<h3 style="font-size:14px;margin:14px 0 6px">Varyant sütunları (renk, beden, model…)</h3><div class="chips2">' + keys0.map(function (k) { return '<label class="chk"><input type="checkbox" data-tyvar="' + esc(k) + '"' + (am.varCols.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(k) + '</label>'; }).join('') + '</div>' +
+                    '<label class="f" style="max-width:380px;margin-top:12px"><span>Satırlar nasıl ürün olsun?</span><select id="ty-group"><option value="modelname"' + (am.group === 'modelname' ? ' selected' : '') + '>Aynı model kodu + aynı ürün adı = tek ilan (renk/beden seçenek olur) — önerilen</option><option value="model"' + (am.group === 'model' ? ' selected' : '') + '>Yalnızca model koduna göre tek ilan</option><option value="name"' + (am.group === 'name' ? ' selected' : '') + '>Aynı ürün adına sahip satırlar tek ürün (varyant)</option><option value="row"' + (am.group === 'row' ? ' selected' : '') + '>Her barkod / satır ayrı ürün</option></select></label></div>';
                 h += '<div class="card"><h2>' + ty.groups.length + ' ürün bulundu</h2><div class="grid2"><label class="f"><span>Sitede zaten varsa</span><select id="ty-mode"><option value="stock"' + (ty.mode === 'stock' ? ' selected' : '') + '>Sadece fiyat ve stoğu güncelle</option><option value="all"' + (ty.mode === 'all' ? ' selected' : '') + '>Ad, açıklama, görseller, fiyat ve stoğu güncelle</option><option value="skip"' + (ty.mode === 'skip' ? ' selected' : '') + '>Atla</option></select></label></div>';
                 var ck = Object.keys(cats).filter(Boolean);
                 if (ck.length) { h += '<h3 style="font-size:14px;margin:14px 0 6px">Kategori eşleştirme</h3><div class="grid2">' + ck.map(function (c) { return '<label class="f"><span>' + esc(c) + '</span><select data-tycat="' + esc(c) + '">' + S.cats.map(function (x) { return '<option value="' + esc(x.slug) + '"' + ((ty.map[c] || guessCat(c)) === x.slug ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>'; }
-                h += '<table class="t" style="margin-top:14px"><thead><tr><th style="width:30px"><input type="checkbox" id="ty-all" checked></th><th>Ürün</th><th>Fiyat</th><th>Stok</th><th>Varyant</th><th>Durum</th></tr></thead><tbody>' + ty.groups.map(function (g, i) {
-                    var ex = findExisting(g), pr = g.variants.map(function (v) { return v.price; }).filter(Boolean), mn = pr.length ? Math.min.apply(null, pr) : 0;
-                    return '<tr><td><input type="checkbox" data-tysel="' + i + '"' + (ty.sel[i] ? ' checked' : '') + '></td><td><div class="nm">' + (g.images[0] ? '<img class="thumb" src="' + esc(g.images[0]) + '" alt="">' : '<span class="thumb ph"></span>') + '<span>' + esc(g.name) + '</span></div></td><td>' + (mn ? mn.toLocaleString('tr-TR') + ' TL' : '—') + '</td><td>' + g.variants.reduce(function (a, v) { return a + v.stock; }, 0) + '</td><td>' + g.variants.length + '</td><td>' + (ex ? '<span class="chipst plan">Güncellenecek</span>' : '<span class="chipst on">Yeni</span>') + '</td></tr>';
+                h += '<table class="t" style="margin-top:14px"><thead><tr><th style="width:30px"><input type="checkbox" id="ty-all" checked></th><th>Ürün</th><th>Fiyat</th><th>Stok</th><th>Varyant</th><th>Görsel</th><th>Durum</th></tr></thead><tbody>' + ty.groups.map(function (g, i) {
+                    var ex = findExisting(g), pr = g.variants.map(function (v) { return v.price; }).filter(Boolean), mn = pr.length ? Math.min.apply(null, pr) : 0, mx = pr.length ? Math.max.apply(null, pr) : 0;
+                    return '<tr><td><input type="checkbox" data-tysel="' + i + '"' + (ty.sel[i] ? ' checked' : '') + '></td><td><div class="nm">' + (g.images[0] ? '<img class="thumb" src="' + esc(g.images[0]) + '" alt="">' : '<span class="thumb ph"></span>') + '<span>' + esc(g.name) + '</span></div></td><td>' + (mn ? mn.toLocaleString('tr-TR') + (mx > mn ? '–' + mx.toLocaleString('tr-TR') : '') + ' TL' : '—') + '</td><td>' + g.variants.reduce(function (a, v) { return a + v.stock; }, 0) + '</td><td>' + g.variants.length + '</td><td>' + g.images.length + '</td><td>' + (ex ? '<span class="chipst plan">Güncellenecek</span>' : '<span class="chipst on">Yeni</span>') + '</td></tr>';
                 }).join('') + '</tbody></table><div style="margin-top:14px"><button class="btn pri" id="ty-go">Seçilenleri aktar</button></div></div>';
             }
         } else if (ty.tab === 'reviews') {
@@ -1035,11 +1169,14 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
                 var f = t.files[0]; if (!f) { return; } ty.result = ''; ty.err = ''; ty.file = f.name;
                 readTable(f).then(function (rows) {
                     ty.rows = rows;
-                    if (ty.tab === 'products') { var r = groupProducts(rows); ty.groups = r.list; ty.sel = {}; ty.groups.forEach(function (g, i) { ty.sel[i] = true; }); if (!ty.groups.length) { ty.err = 'Üründe okunabilir satır bulunamadı. İlk satırın sütun başlıkları olduğundan emin olun.'; } }
+                    if (ty.tab === 'products') { ty.am = autoMap(rows); regroup(); if (!ty.groups.length) { ty.err = 'Üründe okunabilir satır bulunamadı. İlk satırın sütun başlıkları olduğundan emin olun.'; } }
                     else { ty.rv = reviewRows(rows); if (!ty.rv.length) { ty.err = 'Yorum bulunamadı. Dosyada "Yorum" ve "Puan" sütunları olmalı.'; } }
                     drawTy();
                 }).catch(function (er) { ty.err = er.message || 'Dosya okunamadı.'; drawTy(); });
             }
+            if (t.dataset.tycol !== undefined) { ty.am.col[t.dataset.tycol] = t.value; if (t.dataset.tycol === 'model') { ty.am.group = t.value ? 'model' : 'name'; } regroup(); drawTy(); return; }
+            if (t.dataset.tyimg !== undefined || t.dataset.tyvar !== undefined) { var arr = t.dataset.tyimg !== undefined ? ty.am.imgCols : ty.am.varCols, cn = t.dataset.tyimg !== undefined ? t.dataset.tyimg : t.dataset.tyvar, ix = arr.indexOf(cn); if (t.checked && ix < 0) { arr.push(cn); } if (!t.checked && ix > -1) { arr.splice(ix, 1); } regroup(); drawTy(); return; }
+            if (t.id === 'ty-group') { ty.am.group = t.value; regroup(); drawTy(); return; }
             if (t.id === 'ty-mode') { ty.mode = t.value; }
             if (t.dataset.tycat) { ty.map[t.dataset.tycat] = t.value; }
             if (t.dataset.tysel) { ty.sel[t.dataset.tysel] = t.checked; }
@@ -1071,7 +1208,11 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         shell();
         var main = $('#main');
         main.addEventListener('input', function (e) { onInput(e); if (e.target.id === 'psearch') { q.s = e.target.value; $('#plist').innerHTML = prodTable(); } });
-        main.addEventListener('change', function (e) { if (e.target.id === 'pstatus') { q.st = e.target.value; $('#plist').innerHTML = prodTable(); return; } onInput(e); onFile(e); });
+        main.addEventListener('change', function (e) { if (e.target.id === 'pstatus') { q.st = e.target.value; $('#plist').innerHTML = prodTable(); return; }
+            if (e.target.id === 'pcat') { q.cat = e.target.value; $('#plist').innerHTML = prodTable(); return; }
+            if (e.target.id === 'psrc') { q.src = e.target.value; $('#plist').innerHTML = prodTable(); return; }
+            if (e.target.id === 'psort') { q.sort = e.target.value; $('#plist').innerHTML = prodTable(); return; }
+            if (e.target.id === 'bcat') { var v = e.target.value; if (!v) { return; } S.products.forEach(function (p) { if (q.sel[p.id]) { p.category = v === '__none' ? '' : v; } }); persist().then(function () { toast('Kategori güncellendi.'); $('#plist').innerHTML = prodTable(); }); return; } onInput(e); onFile(e); });
         document.addEventListener('click', onClick);
         document.addEventListener('keydown', function (e) { if (curView === 'editor' && window.__edKeys) { window.__edKeys(e); } });
         $('#burger').addEventListener('click', function () { $('#side').classList.toggle('open'); });
