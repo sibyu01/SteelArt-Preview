@@ -92,6 +92,7 @@
         var form = $('#product-form'), custom = [], mod = 0, errors = [], jobs = [];
         if (form && form.querySelector('[name=product_id]').value === p.id) {
             $$('.option-group', form).forEach(function (g) {
+                if (g.hidden) { return; }
                 var type = g.dataset.type, label = g.dataset.label || '', req = !!$('[required],[data-required]', g);
                 if (type === 'file') {
                     var f = $('input[type=file]', g), file = f && f.files && f.files[0];
@@ -333,7 +334,7 @@
     /* ---------- Ürün sayfası ---------- */
     function optionHTML(o, i, p) {
         var id = 'o' + i, req = o.required, label = esc(o.name) + (req ? ' <span class="required">*</span>' : '');
-        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + '>';
+        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + (o.showWhen ? ' data-show="' + o.showWhen + '" hidden' : '') + '>';
         if (o.type === 'text') {
             h += '<label class="option-label" for="opt-' + id + '">' + label + '</label><div class="input-counter"><input type="text" id="opt-' + id + '" name="opt[' + id + ']" class="form-control js-text"' + (o.maxLength ? ' maxlength="' + o.maxLength + '"' : '') + ' placeholder="' + esc(o.placeholder) + '"' + (req ? ' required' : '') + ' autocomplete="off">' + (o.maxLength ? '<span class="counter"><span class="js-count">0</span> / ' + o.maxLength + '</span>' : '') + '</div>';
             if (o.help) { h += '<p class="help-text">' + icon('check', 14) + ' ' + esc(o.help) + '</p>'; }
@@ -398,7 +399,7 @@
             if (files.length) {
                 h += '<section class="cust-section"><h3 class="customization-title"><span class="step-no">' + (step++) + '</span> ' + (files.length > 1 ? 'Fotoğraflar' : 'Fotoğraf Yükle') + '</h3>' + files.map(function (x) {
                     var o = x.o, id = 'o' + x.i;
-                    return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + '>' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + '</span>' : '') +
+                    return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + (o.showWhen ? ' data-show="' + o.showWhen + '" hidden' : '') + '>' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + '</span>' : '') +
                         '<div class="dropzone" data-dropzone><input type="file" id="opt-' + id + '" name="opt[' + id + ']" accept="image/jpeg,image/png,image/webp" ' + (o.required ? 'data-required="1" data-label="' + esc(o.name) + '"' : '') + ' hidden><div class="dropzone-empty">' + icon('image', 40) + '<div class="dropzone-text"><strong>' + esc(o.placeholder || 'Fotoğrafınızı seçin') + '</strong><small>JPG, PNG, WEBP • Maks. 10 MB' + (o.help ? ' • ' + esc(o.help) : '') + '</small><button type="button" class="btn btn-primary btn-sm" data-pick>' + icon('upload', 16) + ' Fotoğraf Seç</button></div></div><div class="dropzone-filled" hidden><img alt="Seçilen fotoğraf" class="dz-thumb"><div class="dz-meta"><strong class="dz-name"></strong><small class="dz-size"></small></div><button type="button" class="dz-remove" aria-label="Kaldır">' + icon('close', 16) + '</button></div></div></div>';
                 }).join('') + '</section>';
             }
@@ -779,7 +780,7 @@
             }
             hint = st.photo ? '' : 'Fotoğrafınızı yükleyin — ürün üzerinde bu şekilde görünür.';
         } else if (k === 'photo' && sh === 'locket') {
-            var rr = 62 * (st.scale || 1), cy3 = 138, sides = cfg.sides && cfg.sides.length === 2 ? cfg.sides : ['glyph', 'photo'];
+            var rr = 62 * (st.scale || 1), cy3 = 138, sides = (cfg.sides && cfg.sides.length === 2 ? cfg.sides : ['glyph', 'photo']).map(function (m, n) { return m === 'choice' ? ({ photo: 'photo', text: 'text' }[(st.sel || {})[n ? 'R' : 'L']] || 'glyph') : m; });
             var cxs = [200 - rr - 8, 200 + rr + 8], ph0 = [st.photoL || (sides[0] === 'photo' && !cfg.sides ? st.photo : ''), st.photoR || st.photo || ''], tx = [st.textL, st.textR], ghost = false, missing = false;
             svg = chainV(30, -5, 370, -5, 200, 58, hex) + '<g filter="url(#ds)"><circle cx="200" cy="58" r="6" fill="none" stroke="url(#mg)" stroke-width="3"/><rect x="178" y="' + (cy3 - 14) + '" width="44" height="28" rx="6" fill="url(#mg)"/>';
             sides.forEach(function (m, n) {
@@ -795,7 +796,7 @@
                     svg += '<text class="fit" data-max="' + Math.round(rr * 1.45) + '" x="' + cx + '" y="' + (cy3 + 1) + '" font-size="34"' + tAttr + ' fill="' + shade(hex, -.6) + '"' + (te ? ' opacity=".35"' : '') + '>' + esc(tl) + '</text>';
                 } else if (st.glyph) { svg += '<text x="' + cx + '" y="' + (cy3 + 2) + '" font-size="' + (rr * 1.05) + '" text-anchor="middle" dominant-baseline="central" fill="' + shade(hex, -.55) + '" font-family="serif">' + st.glyph + '</text>'; }
             });
-            hint = missing ? 'Fotoğraflarınızı yükleyin — kapağın içine yerleşir.' : ghost ? 'Yazınızı girin — kapağın üzerinde bu şekilde görünür.' : '';
+            hint = missing ? 'Fotoğrafınızı yükleyin — kapağın içine yerleşir.' : ghost ? 'Yazınızı girin — kapağın üzerinde bu şekilde görünür.' : '';
         } else if (k === 'photo' && sh === 'strap') {
             var st1 = function (x, w) { return '<rect x="' + x + '" y="92" width="' + w + '" height="66" rx="6" fill="#2a2522"/><path d="M' + x + ' 99 H' + (x + w) + ' M' + x + ' 151 H' + (x + w) + '" stroke="#e8d7b5" stroke-opacity=".45" stroke-dasharray="4 3"/>'; };
             svg = '<g filter="url(#ds)">' + st1(-10, 112) + st1(288, 122) + '<rect x="108" y="86" width="16" height="78" rx="3" fill="url(#mg)"/><rect x="276" y="86" width="16" height="78" rx="3" fill="url(#mg)"/><rect x="112" y="82" width="176" height="86" rx="9" fill="url(#mg)" stroke="' + shade(hex, -.4) + '"/></g>' +
@@ -820,9 +821,10 @@
         function state() {
             var st = { chain: 45, scale: 1, hex: '#d4af37', placeholder: '' }, caps = [];
             var texts = $$('.option-group[data-type=text]:not([data-side]) input', form);
-            var tl = $('.option-group[data-side=L][data-type=text] input', form), tr = $('.option-group[data-side=R][data-type=text] input', form);
+            var tl = $('.option-group[data-side=L][data-type=text]:not([hidden]) input', form), tr = $('.option-group[data-side=R][data-type=text]:not([hidden]) input', form); st.sel = {};
+            ['L', 'R'].forEach(function (sd) { var rr = $('.option-group[data-side=' + sd + '][data-type=select] input:checked', form); if (rr) { var t = rr.dataset.text || ''; st.sel[sd] = /foto/i.test(t) ? 'photo' : /yaz/i.test(t) ? 'text' : 'plain'; } });
             if (tl) { st.textL = tl.value; } if (tr) { st.textR = tr.value; }
-            ['L', 'R'].forEach(function (sd) { var im = $('.option-group[data-side=' + sd + '][data-type=file] .dropzone-filled:not([hidden]) .dz-thumb', form); if (im) { st['photo' + sd] = im.src; } });
+            ['L', 'R'].forEach(function (sd) { var im = $('.option-group[data-side=' + sd + '][data-type=file]:not([hidden]) .dropzone-filled:not([hidden]) .dz-thumb', form); if (im) { st['photo' + sd] = im.src; } });
             if (texts[0]) { st.name = texts[0].value; st.placeholder = texts[0].placeholder.replace(/^Örn[.:]*\s*/i, ''); }
             if (texts[1]) { st.letters = texts[1].value; }
             var dt = $('.option-group[data-type=date] input', form); if (dt) { st.date = dt.value; }
@@ -842,8 +844,15 @@
             if (cfg.shape === 'strap' && !$('.option-group[data-role=metal]', form)) { st.hex = '#c4c8ce'; }
             st.caps = caps; return st;
         }
+        function showHide() {
+            ['L', 'R'].forEach(function (sd) { var sel = $('.option-group[data-side=' + sd + '][data-type=select]', form), prev = sel; if (!sel) { return; } $$('.option-group[data-show^="' + sd + ':"]', form).forEach(function (g) { if (prev.nextElementSibling !== g) { prev.parentNode.insertBefore(g, prev.nextSibling); } prev = g; }); });
+            $$('.option-group[data-show]', form).forEach(function (g) {
+                var a = g.dataset.show.split(':'), r = $('.option-group[data-side=' + a[0] + '][data-type=select] input:checked', form), t = r ? (r.dataset.text || '') : '';
+                g.hidden = !(a[1] === 'photo' ? /foto/i.test(t) : /yaz/i.test(t));
+            });
+        }
         function refresh() {
-            var st = state(), out = drawPreview(cfg, st);
+            showHide(); var st = state(), out = drawPreview(cfg, st);
             stage.innerHTML = out.svg; hintEl.textContent = out.hint; hintEl.hidden = !out.hint;
             $$('text.fit', stage).forEach(function (t) {
                 var max = parseFloat(t.dataset.max) || 300, fs = parseFloat(t.getAttribute('font-size')), w = 0;

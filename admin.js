@@ -273,22 +273,29 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
             return '<tr class="row" data-go="#/products/' + esc(p.id) + '"><td><div class="nm">' + thumb(p) + '<span>' + esc(p.name) + '<span class="hint" style="font-weight:400">' + p.options.length + ' seçenek</span></span></div></td><td>' + pillFor(p) + '</td><td>' + stockHtml(p.stock) + '</td><td class="hm">' + esc(catName(p.category)) + '</td><td style="text-align:right;font-weight:600">' + money(p.price) + ' TL</td></tr>';
         }).join('') + '</tbody></table>';
     }
-    var SIDEM = [['photo', 'Müşterinin fotoğrafı'], ['text', 'Müşterinin yazısı (isim, tarih…)'], ['glyph', 'Süs / desen (hazır kapak)']];
+    var SIDEM = [['choice', 'Müşteri seçsin (fotoğraf / yazı / düz)'], ['photo', 'Müşterinin fotoğrafı'], ['text', 'Müşterinin yazısı (isim, tarih…)'], ['glyph', 'Süs / desen (hazır kapak)']];
     function sideUI(p) {
         var sd = p.preview.sides || ['glyph', 'photo'];
         return '<div class="sides"><p class="sub" style="margin:12px 0 8px">Kapaklı kolyenin iki yüzü: her tarafa ne konacağını seçin. Müşteri ürün sayfasında seçtiğiniz alanları görür ve önizleme buna göre çizilir.</p><div class="grid2">' +
             [['Sol taraf', 0], ['Sağ taraf', 1]].map(function (x) { return '<label class="f"><span>' + x[0] + '</span><select data-sd="' + x[1] + '">' + SIDEM.map(function (m) { return '<option value="' + m[0] + '"' + (sd[x[1]] === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></label>'; }).join('') +
-            '</div><small class="hint">Seçimden sonra "Kişiselleştirme seçenekleri" bölümünde Sol/Sağ fotoğraf veya yazı alanları otomatik oluşur.</small></div>';
+            '</div>' + (sd.indexOf('choice') > -1 ? '<div class="grid2" style="margin-top:10px">' + fld('Fotoğraf ek ücreti (₺, her fotoğraf için)', 'cur.preview.photoFee', { type: 'number', num: 1, hint: 'Müşteri bir tarafa fotoğraf seçerse fiyata eklenir; iki taraf = iki katı.' }) + fld('Yazı ek ücreti (₺, her yazı için)', 'cur.preview.textFee', { type: 'number', num: 1 }) + '</div>' : '') + '<small class="hint">Seçimden sonra "Kişiselleştirme seçenekleri" bölümünde Sol/Sağ fotoğraf veya yazı alanları otomatik oluşur.</small></div>';
     }
     function syncSides(p) {
         var had = p.options.some(function (o) { return o.auto === 'side'; });
         p.options = p.options.filter(function (o) { return o.auto !== 'side'; });
         if (!(p.preview && p.preview.shape === 'locket' && p.preview.sides)) { return; }
         var add = [], sd = p.preview.sides;
+        var pf = +p.preview.photoFee || 0, tf = +p.preview.textFee || 0;
         sd.forEach(function (m, n) {
-            var L = n === 0, nm = L ? 'Sol' : 'Sağ';
-            if (m === 'photo') { add.push({ name: nm + ' taraf fotoğrafı', type: 'file', required: true, placeholder: 'Fotoğrafınızı seçin', maxLength: 0, help: '', role: '', values: [], side: L ? 'L' : 'R', auto: 'side' }); }
-            else if (m === 'text') { add.push({ name: nm + ' taraf yazısı', type: 'text', required: true, placeholder: 'Örn. Elif', maxLength: 12, help: 'Türkçe karakter kullanabilirsiniz.', role: '', values: [], side: L ? 'L' : 'R', auto: 'side' }); }
+            var L = n === 0, nm = L ? 'Sol' : 'Sağ', sc = L ? 'L' : 'R';
+            var ph = { name: nm + ' taraf fotoğrafı', type: 'file', required: m === 'photo', placeholder: 'Fotoğrafınızı seçin', maxLength: 0, help: '', role: '', values: [], side: sc, auto: 'side' };
+            var tx = { name: nm + ' taraf yazısı', type: 'text', required: m === 'text', placeholder: 'Örn. Elif', maxLength: 12, help: 'Türkçe karakter kullanabilirsiniz.', role: '', values: [], side: sc, auto: 'side' };
+            if (m === 'photo') { add.push(ph); }
+            else if (m === 'text') { add.push(tx); }
+            else if (m === 'choice') {
+                add.push({ name: nm + ' taraf', type: 'select', required: false, placeholder: '', maxLength: 0, help: 'İsteğe bağlı: bu yüze fotoğraf veya yazı ekletebilirsiniz.', role: 'none', side: sc, auto: 'side', values: [{ label: 'Düz (boş)', sub: '', price: 0, hex: '' }, { label: 'Fotoğraf', sub: '', price: pf, hex: '' }, { label: 'Yazı', sub: '', price: tf, hex: '' }] });
+                ph.required = false; ph.showWhen = sc + ':photo'; tx.required = false; tx.showWhen = sc + ':text'; add.push(ph); add.push(tx);
+            }
         });
         if (!had && add.some(function (o) { return o.type === 'file'; })) { p.options = p.options.filter(function (o) { return o.type !== 'file'; }); }
         p.options = add.concat(p.options);
@@ -392,6 +399,7 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
         else if (el.dataset.lines) { v = v.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
         setp(b, v); mark();
         if (/^cur\.ty\.variants\.\d+\./.test(b) || b === 'cur.variantName') { syncVariants(cur); }
+        if (/^cur\.preview\.(photo|text)Fee$/.test(b)) { syncSides(cur); }
         var tm = b.match(/^cur\.options\.(\d+)\.type$/);
         if (tm) { var oo = cur.options[tm[1]]; if ((v === 'color' || v === 'select') && !oo.values.length) { oo.values = OPT[v]().values; } }
         if (el.dataset.re && e.type === 'change') { renderMain(); }
