@@ -333,7 +333,7 @@
     /* ---------- Ürün sayfası ---------- */
     function optionHTML(o, i, p) {
         var id = 'o' + i, req = o.required, label = esc(o.name) + (req ? ' <span class="required">*</span>' : '');
-        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '">';
+        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + '>';
         if (o.type === 'text') {
             h += '<label class="option-label" for="opt-' + id + '">' + label + '</label><div class="input-counter"><input type="text" id="opt-' + id + '" name="opt[' + id + ']" class="form-control js-text"' + (o.maxLength ? ' maxlength="' + o.maxLength + '"' : '') + ' placeholder="' + esc(o.placeholder) + '"' + (req ? ' required' : '') + ' autocomplete="off">' + (o.maxLength ? '<span class="counter"><span class="js-count">0</span> / ' + o.maxLength + '</span>' : '') + '</div>';
             if (o.help) { h += '<p class="help-text">' + icon('check', 14) + ' ' + esc(o.help) + '</p>'; }
@@ -398,7 +398,7 @@
             if (files.length) {
                 h += '<section class="cust-section"><h3 class="customization-title"><span class="step-no">' + (step++) + '</span> ' + (files.length > 1 ? 'Fotoğraflar' : 'Fotoğraf Yükle') + '</h3>' + files.map(function (x) {
                     var o = x.o, id = 'o' + x.i;
-                    return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '">' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + '</span>' : '') +
+                    return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + '>' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + '</span>' : '') +
                         '<div class="dropzone" data-dropzone><input type="file" id="opt-' + id + '" name="opt[' + id + ']" accept="image/jpeg,image/png,image/webp" ' + (o.required ? 'data-required="1" data-label="' + esc(o.name) + '"' : '') + ' hidden><div class="dropzone-empty">' + icon('image', 40) + '<div class="dropzone-text"><strong>' + esc(o.placeholder || 'Fotoğrafınızı seçin') + '</strong><small>JPG, PNG, WEBP • Maks. 10 MB' + (o.help ? ' • ' + esc(o.help) : '') + '</small><button type="button" class="btn btn-primary btn-sm" data-pick>' + icon('upload', 16) + ' Fotoğraf Seç</button></div></div><div class="dropzone-filled" hidden><img alt="Seçilen fotoğraf" class="dz-thumb"><div class="dz-meta"><strong class="dz-name"></strong><small class="dz-size"></small></div><button type="button" class="dz-remove" aria-label="Kaldır">' + icon('close', 16) + '</button></div></div></div>';
                 }).join('') + '</section>';
             }
@@ -594,7 +594,7 @@
             '<div class="ct-g2">' + fld('hood', 'Mahalle', 'text', 'off', fv('hood'), true) + fld('zip', 'Posta kodu (isteğe bağlı)', 'text', 'postal-code', fv('zip'), false) + '</div>' +
             '<div class="ct-fld" data-k="address"><label for="ct-address">Açık adres <b>*</b></label><textarea id="ct-address" name="address" rows="3" autocomplete="street-address" placeholder="Cadde / sokak, bina ve daire no">' + fv('address') + '</textarea><p class="ct-err" hidden></p></div>' +
             '<div class="ct-fld" data-k="note"><label for="ct-note">Sipariş notu (isteğe bağlı)</label><textarea id="ct-note" name="note" rows="2" placeholder="Hediye notu, teslimat tarifi vb.">' + fv('note') + '</textarea></div></form></section>' +
-            '<section class="ct-card"><h2 class="ct-h"><span>3</span>Ödeme yöntemi</h2><div class="ct-pay">' + (st.payMethods || []).map(function (m, k) { return '<label class="ct-radio"><input type="radio" name="pay" value="' + esc(m) + '"' + ((cu.pay ? cu.pay === m : k === 0) ? ' checked' : '') + '><span>' + esc(m) + '</span></label>'; }).join('') + '</div>' + (st.payNote ? '<p class="ct-help">' + esc(st.payNote) + '</p>' : '') + '</section></div>' +
+            '<section class="ct-card"><h2 class="ct-h"><span>3</span>Ödeme yöntemi</h2><div class="ct-pay">' + (st.payMethods || []).filter(function (m) { return !/kap[ıi]da/i.test(m); }).map(function (m, k) { return '<label class="ct-radio"><input type="radio" name="pay" value="' + esc(m) + '"' + ((cu.pay ? cu.pay === m : k === 0) ? ' checked' : '') + '><span>' + esc(m) + '</span></label>'; }).join('') + '</div>' + (st.payNote ? '<p class="ct-help">' + esc(st.payNote) + '</p>' : '') + '</section></div>' +
             '<aside class="ct-side"><div class="ct-card ct-sum"><h2>Sipariş özeti</h2><div class="ct-sr"><span>Ara toplam</span><b>' + money(total) + ' TL</b></div>' +
             pr.lines.map(function (l) { return '<div class="ct-sr disc"><span>' + esc(l.label) + '</span><b>' + (l.amount ? '−' + money(l.amount) + ' TL' : 'Ücretsiz') + '</b></div>'; }).join('') +
             '<div class="ct-sr"><span>Kargo</span><b>' + (ship ? money(ship) + ' TL' : 'Ücretsiz') + '</b></div>' +
@@ -779,14 +779,23 @@
             }
             hint = st.photo ? '' : 'Fotoğrafınızı yükleyin — ürün üzerinde bu şekilde görünür.';
         } else if (k === 'photo' && sh === 'locket') {
-            var rr = 62 * (st.scale || 1), cy3 = 138;
-            var glyph = st.glyph || '';
-            svg = chainV(30, -5, 370, -5, 200, 58, hex) + '<g filter="url(#ds)"><circle cx="200" cy="58" r="6" fill="none" stroke="url(#mg)" stroke-width="3"/><rect x="178" y="' + (cy3 - 14) + '" width="44" height="28" rx="6" fill="url(#mg)"/>' +
-                '<circle cx="' + (200 - rr - 8) + '" cy="' + cy3 + '" r="' + (rr + 8) + '" fill="url(#mg)"/><circle cx="' + (200 - rr - 8) + '" cy="' + cy3 + '" r="' + (rr - 2) + '" fill="none" stroke="' + shade(hex, -.3) + '" stroke-width="1.5"/>' +
-                '<circle cx="' + (200 + rr + 8) + '" cy="' + cy3 + '" r="' + (rr + 8) + '" fill="url(#mg)"/><circle cx="' + (200 + rr + 8) + '" cy="' + cy3 + '" r="' + (rr + 1) + '" fill="' + shade(hex, -.35) + '"/></g>' +
-                (glyph ? '<text x="' + (200 - rr - 8) + '" y="' + (cy3 + 2) + '" font-size="' + (rr * 1.05) + '" text-anchor="middle" dominant-baseline="central" fill="' + shade(hex, -.55) + '" font-family="serif">' + glyph + '</text>' : '') +
-                photoG('pl', '<circle cx="' + (200 + rr + 8) + '" cy="' + cy3 + '" r="' + (rr - 5) + '"/>', 200 + 8 - 5, cy3 - rr, rr * 2, rr * 2, st.photo, false);
-            hint = st.photo ? '' : 'Fotoğrafınızı yükleyin — kapağın içine yerleşir.';
+            var rr = 62 * (st.scale || 1), cy3 = 138, sides = cfg.sides && cfg.sides.length === 2 ? cfg.sides : ['glyph', 'photo'];
+            var cxs = [200 - rr - 8, 200 + rr + 8], ph0 = [st.photoL || (sides[0] === 'photo' && !cfg.sides ? st.photo : ''), st.photoR || st.photo || ''], tx = [st.textL, st.textR], ghost = false, missing = false;
+            svg = chainV(30, -5, 370, -5, 200, 58, hex) + '<g filter="url(#ds)"><circle cx="200" cy="58" r="6" fill="none" stroke="url(#mg)" stroke-width="3"/><rect x="178" y="' + (cy3 - 14) + '" width="44" height="28" rx="6" fill="url(#mg)"/>';
+            sides.forEach(function (m, n) {
+                var cx = cxs[n];
+                svg += '<circle cx="' + cx + '" cy="' + cy3 + '" r="' + (rr + 8) + '" fill="url(#mg)"/>' + (m === 'photo' ? '<circle cx="' + cx + '" cy="' + cy3 + '" r="' + (rr + 1) + '" fill="' + shade(hex, -.35) + '"/>' : '<circle cx="' + cx + '" cy="' + cy3 + '" r="' + (rr - 2) + '" fill="none" stroke="' + shade(hex, -.3) + '" stroke-width="1.5"/>');
+            });
+            svg += '</g>';
+            sides.forEach(function (m, n) {
+                var cx = cxs[n];
+                if (m === 'photo') { if (!ph0[n]) { missing = true; } svg += photoG('pl' + n, '<circle cx="' + cx + '" cy="' + cy3 + '" r="' + (rr - 5) + '"/>', cx - rr, cy3 - rr, rr * 2, rr * 2, ph0[n], false); }
+                else if (m === 'text') {
+                    var tv = (tx[n] || '').trim(), te = !tv, tl = te ? (n ? 'Yazı' : 'Yazı') : tv; if (up) { tl = tl.toLocaleUpperCase('tr'); } if (te) { ghost = true; }
+                    svg += '<text class="fit" data-max="' + Math.round(rr * 1.45) + '" x="' + cx + '" y="' + (cy3 + 1) + '" font-size="34"' + tAttr + ' fill="' + shade(hex, -.6) + '"' + (te ? ' opacity=".35"' : '') + '>' + esc(tl) + '</text>';
+                } else if (st.glyph) { svg += '<text x="' + cx + '" y="' + (cy3 + 2) + '" font-size="' + (rr * 1.05) + '" text-anchor="middle" dominant-baseline="central" fill="' + shade(hex, -.55) + '" font-family="serif">' + st.glyph + '</text>'; }
+            });
+            hint = missing ? 'Fotoğraflarınızı yükleyin — kapağın içine yerleşir.' : ghost ? 'Yazınızı girin — kapağın üzerinde bu şekilde görünür.' : '';
         } else if (k === 'photo' && sh === 'strap') {
             var st1 = function (x, w) { return '<rect x="' + x + '" y="92" width="' + w + '" height="66" rx="6" fill="#2a2522"/><path d="M' + x + ' 99 H' + (x + w) + ' M' + x + ' 151 H' + (x + w) + '" stroke="#e8d7b5" stroke-opacity=".45" stroke-dasharray="4 3"/>'; };
             svg = '<g filter="url(#ds)">' + st1(-10, 112) + st1(288, 122) + '<rect x="108" y="86" width="16" height="78" rx="3" fill="url(#mg)"/><rect x="276" y="86" width="16" height="78" rx="3" fill="url(#mg)"/><rect x="112" y="82" width="176" height="86" rx="9" fill="url(#mg)" stroke="' + shade(hex, -.4) + '"/></g>' +
@@ -810,11 +819,14 @@
         var GLY = { 'Defne': '❧', 'Sonsuzluk': '∞', 'Kalp': '♥', 'Yıldız': '★', 'Hayat Ağacı': '✿', 'Düz': '' };
         function state() {
             var st = { chain: 45, scale: 1, hex: '#d4af37', placeholder: '' }, caps = [];
-            var texts = $$('.option-group[data-type=text] input', form);
+            var texts = $$('.option-group[data-type=text]:not([data-side]) input', form);
+            var tl = $('.option-group[data-side=L][data-type=text] input', form), tr = $('.option-group[data-side=R][data-type=text] input', form);
+            if (tl) { st.textL = tl.value; } if (tr) { st.textR = tr.value; }
+            ['L', 'R'].forEach(function (sd) { var im = $('.option-group[data-side=' + sd + '][data-type=file] .dropzone-filled:not([hidden]) .dz-thumb', form); if (im) { st['photo' + sd] = im.src; } });
             if (texts[0]) { st.name = texts[0].value; st.placeholder = texts[0].placeholder.replace(/^Örn[.:]*\s*/i, ''); }
             if (texts[1]) { st.letters = texts[1].value; }
             var dt = $('.option-group[data-type=date] input', form); if (dt) { st.date = dt.value; }
-            var fi = $('.option-group[data-type=file] .dropzone-filled:not([hidden]) .dz-thumb', form); if (fi) { st.photo = fi.src; }
+            var fi = $('.option-group[data-type=file]:not([data-side]) .dropzone-filled:not([hidden]) .dz-thumb', form); if (fi) { st.photo = fi.src; }
             $$('.option-group', form).forEach(function (g) {
                 var r = $('input[type=radio]:checked', g); if (!r) { return; }
                 var lab = g.dataset.label || '', role = g.dataset.role, txt = r.dataset.text || '';

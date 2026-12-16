@@ -150,7 +150,7 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
                 '<div class="chips" style="margin-top:6px"><span class="tag" style="background:none;padding-left:0">Seçenek ekle:</span><button class="btn sm" data-a="oadd" data-t="text">+ Yazı / İsim</button><button class="btn sm" data-a="oadd" data-t="file">+ Fotoğraf yükleme</button><button class="btn sm" data-a="oadd" data-t="date">+ Tarih</button><button class="btn sm" data-a="oadd" data-t="color">+ Renk</button><button class="btn sm" data-a="oadd" data-t="select">+ Seçim listesi</button></div></div>';
             if (!p.preview) { p.preview = { kind: 'none', shape: '' }; }
             var PV = [['text|necklace', 'Kolye — isim (zincir üzerinde)'], ['text|bar', 'Kolye — tarih plakası (dikey)'], ['photo|round', 'Kolye — yuvarlak fotoğraf'], ['photo|heart', 'Kolye — kalp fotoğraf'], ['photo|locket', 'Kolye — kapaklı fotoğraf'], ['text|plate', 'Bileklik — isim plakası'], ['text|chainplate', 'Zincir bileklik — isim plakası'], ['photo|strap', 'Bileklik — deri kayış + fotoğraf'], ['text|beads', 'Tesbih — isimli'], ['stones|beads', 'Tesbih — taş rengi'], ['none|', 'Önizleme yok']], pk = p.preview.kind + '|' + (p.preview.shape || '');
-            h += '<div class="card"><h2>Canlı önizleme</h2><p class="sub">Ürün sayfasında müşterinin seçimlerini anında gösteren çizim. Her üründe kişiselleştirme kutusunun en üstünde yer alır.</p><label class="f"><span>Önizleme türü</span><select data-pv="1">' + PV.map(function (x) { return '<option value="' + x[0] + '"' + (pk === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div>';
+            h += '<div class="card"><h2>Canlı önizleme</h2><p class="sub">Ürün sayfasında müşterinin seçimlerini anında gösteren çizim. Her üründe kişiselleştirme kutusunun en üstünde yer alır.</p><label class="f"><span>Önizleme türü</span><select data-pv="1">' + PV.map(function (x) { return '<option value="' + x[0] + '"' + (pk === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + (p.preview.kind === 'photo' && p.preview.shape === 'locket' ? sideUI(p) : '') + '</div>';
             if (!p.ty) { p.ty = { barcode: '', modelCode: '', stockCode: '', contentId: '', url: '', variants: [] }; }
             h += '<div class="card"><h2>Barkod ve entegrasyon kodları</h2><p class="sub">Finsate / Trendyol ile fiyat-stok eşleştirmesi ve yorumların bu ürüne bağlanması için kullanılır. Varyantlı ürünlerde her varyantın barkodu yukarıdaki Varyantlar bölümündedir.</p><div class="grid2">' + fld('Barkod', 'cur.ty.barcode') + fld('Model kodu', 'cur.ty.modelCode') + fld('İçerik ID', 'cur.ty.contentId') + fld('Stok kodu', 'cur.ty.stockCode') + '</div>' + fld('Trendyol ürün linki', 'cur.ty.url', { ph: 'https://www.trendyol.com/...' }) + '</div>';
             h += '<div class="card"><h2>Ürün sayfası içeriği</h2>' + fld('Özellik maddeleri', 'cur.features', { type: 'area', lines: 1, rows: 5, hint: 'Her satır bir madde. Açıklama sekmesinde ✓ işaretli liste olarak görünür.' }) +
@@ -273,6 +273,26 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
             return '<tr class="row" data-go="#/products/' + esc(p.id) + '"><td><div class="nm">' + thumb(p) + '<span>' + esc(p.name) + '<span class="hint" style="font-weight:400">' + p.options.length + ' seçenek</span></span></div></td><td>' + pillFor(p) + '</td><td>' + stockHtml(p.stock) + '</td><td class="hm">' + esc(catName(p.category)) + '</td><td style="text-align:right;font-weight:600">' + money(p.price) + ' TL</td></tr>';
         }).join('') + '</tbody></table>';
     }
+    var SIDEM = [['photo', 'Müşterinin fotoğrafı'], ['text', 'Müşterinin yazısı (isim, tarih…)'], ['glyph', 'Süs / desen (hazır kapak)']];
+    function sideUI(p) {
+        var sd = p.preview.sides || ['glyph', 'photo'];
+        return '<div class="sides"><p class="sub" style="margin:12px 0 8px">Kapaklı kolyenin iki yüzü: her tarafa ne konacağını seçin. Müşteri ürün sayfasında seçtiğiniz alanları görür ve önizleme buna göre çizilir.</p><div class="grid2">' +
+            [['Sol taraf', 0], ['Sağ taraf', 1]].map(function (x) { return '<label class="f"><span>' + x[0] + '</span><select data-sd="' + x[1] + '">' + SIDEM.map(function (m) { return '<option value="' + m[0] + '"' + (sd[x[1]] === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></label>'; }).join('') +
+            '</div><small class="hint">Seçimden sonra "Kişiselleştirme seçenekleri" bölümünde Sol/Sağ fotoğraf veya yazı alanları otomatik oluşur.</small></div>';
+    }
+    function syncSides(p) {
+        var had = p.options.some(function (o) { return o.auto === 'side'; });
+        p.options = p.options.filter(function (o) { return o.auto !== 'side'; });
+        if (!(p.preview && p.preview.shape === 'locket' && p.preview.sides)) { return; }
+        var add = [], sd = p.preview.sides;
+        sd.forEach(function (m, n) {
+            var L = n === 0, nm = L ? 'Sol' : 'Sağ';
+            if (m === 'photo') { add.push({ name: nm + ' taraf fotoğrafı', type: 'file', required: true, placeholder: 'Fotoğrafınızı seçin', maxLength: 0, help: '', role: '', values: [], side: L ? 'L' : 'R', auto: 'side' }); }
+            else if (m === 'text') { add.push({ name: nm + ' taraf yazısı', type: 'text', required: true, placeholder: 'Örn. Elif', maxLength: 12, help: 'Türkçe karakter kullanabilirsiniz.', role: '', values: [], side: L ? 'L' : 'R', auto: 'side' }); }
+        });
+        if (!had && add.some(function (o) { return o.type === 'file'; })) { p.options = p.options.filter(function (o) { return o.type !== 'file'; }); }
+        p.options = add.concat(p.options);
+    }
     function optionCard(o, i) {
         var T = { text: 'Yazı alanı', file: 'Fotoğraf yükleme', date: 'Tarih', number: 'Sayı', color: 'Renk seçimi', select: 'Seçim listesi' };
         var P = 'cur.options.' + i, h = '<div class="opt"><div class="opt-h"><input type="text" data-b="' + P + '.name" value="' + esc(o.name) + '" placeholder="Seçenek adı"><select data-b="' + P + '.type" data-re="1">' + Object.keys(T).map(function (k) { return '<option value="' + k + '"' + (o.type === k ? ' selected' : '') + '>' + T[k] + '</option>'; }).join('') + '</select>' +
@@ -362,7 +382,8 @@ h += '<div class="card"><h2>Kişiselleştirme seçenekleri <span class="sp"></sp
     }
     function onInput(e) {
         var el = e.target, b = el.dataset && el.dataset.b;
-        if (el.dataset && el.dataset.pv) { var q = el.value.split('|'); cur.preview = { kind: q[0], shape: q[1] }; mark(); return; }
+        if (el.dataset && el.dataset.pv) { var q = el.value.split('|'); cur.preview = { kind: q[0], shape: q[1] }; if (q[1] === 'locket') { cur.preview.sides = ['photo', 'photo']; } syncSides(cur); mark(); renderMain(); return; }
+        if (el.dataset && el.dataset.sd !== undefined) { if (!cur.preview.sides) { cur.preview.sides = ['glyph', 'photo']; } cur.preview.sides[+el.dataset.sd] = el.value; syncSides(cur); mark(); renderMain(); return; }
         if (!b || (b.indexOf('cur.') === 0 && !cur)) { return; }
         var v = el.value;
         if (v === '__custom' && el.dataset.lp) { var u = prompt('Bağlantı adresi (örn. /urunler/?kategori=kolye veya https://…):', ''); if (!u) { renderMain(); return; } v = u.trim(); setp(b, v); mark(); renderMain(); return; }
