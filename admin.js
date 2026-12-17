@@ -541,7 +541,7 @@
         return h + '</div>';
     }
     function pvEditor(t) {
-        var i = tplIdx(t.id), h = '<div class="wrap"><div class="head"><button class="back" data-go="#/previews" aria-label="Geri">' + ic('back') + '</button><h1>' + esc(t.name || 'Şablon') + '</h1><span class="sp"></span><label class="chk" style="margin:0"><input type="checkbox" data-b="S.previewTypes.' + i + '.hidden" data-bool="1"' + (t.hidden ? ' checked' : '') + '> Ürün listesinde gizle</label></div>';
+        var i = tplIdx(t.id), h = '<div class="wrap"><div class="head"><button class="back" data-go="#/previews" aria-label="Geri">' + ic('back') + '</button><h1>' + esc(t.name || 'Şablon') + '</h1><span class="sp"></span>' + (t.kind === 'design' ? '<button class="btn sm" data-a="dzundo" title="Geri al (Ctrl+Z)"' + (DH.id === DZ.id && DH.u.length ? '' : ' disabled') + '>↶ Geri al</button><button class="btn sm" data-a="dzredo" title="İleri al (Ctrl+Shift+Z)"' + (DH.id === DZ.id && DH.r.length ? '' : ' disabled') + '>↷ İleri al</button>' : '') + '<label class="chk" style="margin:0"><input type="checkbox" data-b="S.previewTypes.' + i + '.hidden" data-bool="1"' + (t.hidden ? ' checked' : '') + '> Ürün listesinde gizle</label></div>';
         h += '<div class="card"><div class="grid2">' + fld('Şablon adı', 'S.previewTypes.' + i + '.name', { hint: 'Ürün düzenlerken "Canlı önizleme" listesinde bu ad görünür.' }) + '<div class="f"><span>Kullanan ürün</span><div style="padding-top:8px"><b>' + usedBy(t) + '</b> ürün</div></div></div></div>';
         if (t.kind !== 'design') {
             var ek = t.kind + '|' + (t.shape || ''), loc = t.kind === 'photo' && t.shape === 'locket';
@@ -563,6 +563,19 @@
             layerPanel(t) +
             '<div class="card"><h2>Başka bir başlangıca geç</h2><p class="sub">Dikkat: mevcut katmanların yerine seçtiğiniz başlangıç gelir.</p><div class="stgrid sm">' + SAPV.starters.map(function (x) { return '<button class="stc" data-a="pvtconv" data-st="' + x.id + '"><span class="stp">' + SAPV.draw(SAPV.starter(x.id), { hex: '#d4af37', sample: true }).svg + '</span><b>' + esc(x.name) + '</b></button>'; }).join('') + '</div></div></div></div></div>';
         return h;
+    }
+    var DH = { id: '', u: [], r: [], k: '', t: 0 };
+    function dzSnap(key) {
+        var t = tplById(DZ.id); if (!t) { return; }
+        if (DH.id !== DZ.id) { DH = { id: DZ.id, u: [], r: [], k: '', t: 0 }; }
+        var now = Date.now(); if (key && key === DH.k && now - DH.t < 1200) { DH.t = now; return; }
+        DH.k = key || ''; DH.t = now; DH.u.push(JSON.stringify(t)); if (DH.u.length > 80) { DH.u.shift(); } DH.r = [];
+    }
+    function dzHist(dir) {
+        var t = tplById(DZ.id); if (!t || DH.id !== DZ.id) { return; }
+        var from = dir < 0 ? DH.u : DH.r, to = dir < 0 ? DH.r : DH.u; if (!from.length) { toast(dir < 0 ? 'Geri alınacak değişiklik yok.' : 'İleri alınacak değişiklik yok.'); return; }
+        to.push(JSON.stringify(t)); S.previewTypes[tplIdx(DZ.id)] = JSON.parse(from.pop()); DH.k = ''; var n2 = S.previewTypes[tplIdx(DZ.id)].design; if (n2 && DZ.l >= n2.layers.length) { DZ.l = Math.max(0, n2.layers.length - 1); }
+        mark(); renderMain();
     }
     function dzDraw() {
         var host = $('#dz-canvas'); if (!host) { return; }
@@ -596,7 +609,7 @@
     function dzMove(e) {
         var D2 = DZ.drag; if (!D2) { return; }
         var t = tplById(DZ.id), L = curLayer(t), p = dzPt(e), o = D2.o, dx = p.x - D2.p0.x, dy = p.y - D2.p0.y, r = function (v) { return Math.round(v); };
-        if (Math.abs(dx) + Math.abs(dy) < 1 && !D2.moved) { return; } D2.moved = true;
+        if (Math.abs(dx) + Math.abs(dy) < 1 && !D2.moved) { return; } if (!D2.moved) { dzSnap('drag' + Date.now()); } D2.moved = true;
         if (D2.mode === 'move') {
             if (L.type === 'chain') { L.x1 = r(o.x1 + dx); L.y1 = r(o.y1 + dy); L.x2 = r(o.x2 + dx); L.y2 = r(o.y2 + dy); } else { L.x = r(o.x + dx); L.y = r(o.y + dy); }
         } else if (D2.mode === 'p1') { L.x1 = r(p.x); L.y1 = r(p.y); } else if (D2.mode === 'p2') { L.x2 = r(p.x); L.y2 = r(p.y); }
@@ -638,8 +651,10 @@
         if (a === 'pvtdel') { var tt0 = T[i]; if (!confirm('"' + tt0.name + '" silinsin mi? Bu şablonu kullanan ürünlerin önizlemesi otomatik seçilir.')) { return true; } S.products.forEach(function (pp) { if (pp.preview && pp.preview.tpl === tt0.id) { delete pp.preview.tpl; syncSlots(pp); } }); T.splice(i, 1); fin(); return true; }
         if (a === 'pvtreset') { pvDefaults().forEach(function (x) { if (!T.some(function (y) { return y.id === x.id; })) { T.push(x); } }); fin(); return true; }
         if (!t) { return false; }
-        if (a === 'pvtconv') { if (t.kind === 'design' && t.design.layers.length && !confirm('Mevcut katmanların yerine seçtiğiniz başlangıç gelecek. Devam edilsin mi?')) { return true; } t.kind = 'design'; t.shape = ''; delete t.sides; t.design = SAPV.starter(el.dataset.st); DZ.l = 0; mark(); renderMain(); return true; }
+        if (a === 'pvtconv') { dzSnap(); if (t.kind === 'design' && t.design.layers.length && !confirm('Mevcut katmanların yerine seçtiğiniz başlangıç gelecek. Devam edilsin mi?')) { return true; } t.kind = 'design'; t.shape = ''; delete t.sides; t.design = SAPV.starter(el.dataset.st); DZ.l = 0; mark(); renderMain(); return true; }
         if (!t.design) { return false; }
+        if (a === 'dzundo') { dzHist(-1); return true; } if (a === 'dzredo') { dzHist(1); return true; }
+        if (a !== 'dzsel' && a !== 'dzhex') { dzSnap(); }
         var ls = t.design.layers;
         if (a === 'dzsel') { if (e0 && e0.target.closest('button')) { return false; } DZ.l = i; renderMain(); return true; }
         if (a === 'dzhex') { DZ.hex = el.dataset.c; renderMain(); return true; }
@@ -679,6 +694,7 @@
     function syncStock(p) { var o = trackedOpt(p); if (!o) { return; } p.stock = o.values.reduce(function (a, v) { return a + (v.stock === undefined || v.stock === '' ? 0 : (+v.stock || 0)); }, 0); }
     function onInput(e) {
         var el = e.target, b = el.dataset && el.dataset.b;
+        if (DZ.id && curView === 'previews' && ((b && b.indexOf('S.previewTypes.') === 0) || (el.dataset && el.dataset.dzbg))) { dzSnap(b || 'bg'); }
         if (el.dataset && el.dataset.pv) {
             var tp = (S.previewTypes || []).filter(function (x) { return x.id === el.value; })[0]; if (!tp) { return; }
             cur.preview = { kind: tp.kind, shape: tp.shape, tpl: tp.id }; if (tp.shape === 'locket' && tp.kind === 'photo') { cur.preview.sides = (tp.sides || ['photo', 'photo']).slice(); if (tp.photoFee) { cur.preview.photoFee = tp.photoFee; } if (tp.textFee) { cur.preview.textFee = tp.textFee; } }
@@ -1238,7 +1254,7 @@
             return vals.length > 0 && vals.filter(looksImg).length / vals.length > .5;
         });
         var varCols = keys.filter(function (k) { var n = norm(k); return /^(renk|color|beden|size|boyut|ebat|olcu|ölçü|numara|uzunluk|zincir|tas|taş|materyal|varyant|variant|secenek|seçenek)/.test(n) && !/kodu|id$/.test(n) && imgCols.indexOf(k) < 0 && !/(modelkodu)/.test(n); });
-        return { col: C, imgCols: imgCols, varCols: varCols, group: C.model ? 'modelname' : 'name' };
+        return { col: C, imgCols: imgCols, varCols: varCols, group: C.model ? 'colorsplit' : 'name' };
     }
     function splitUrls(v) { return String(v == null ? '' : v).split(/[\s,|;]+/).map(imgUrl).filter(Boolean); }
     function groupProducts(rows, am) {
@@ -1246,19 +1262,21 @@
         function cell(r, k) { return k && r[k] != null ? String(r[k]).trim() : ''; }
         function lw(x) { return ' ' + String(x == null ? '' : x).toLocaleLowerCase('tr').replace(/[^a-z0-9ğüşöçı]+/g, ' ').trim() + ' '; }
         function baseName(r, nm) { var n = lw(nm); am.varCols.forEach(function (k) { var v = lw(cell(r, k)); if (v.trim()) { n = n.split(v).join(' '); } }); return n.replace(/\s+/g, ' ').trim(); }
+        var colCols = am.varCols.filter(function (k) { return /renk|color/i.test(k); });
         rows.forEach(function (r, ri) {
-            var bc = cell(r, C.barcode), nm = cell(r, C.name), key = g0 === 'row' ? 'r' + ri : (g0 === 'modelname' && cell(r, C.model) && (cell(r, C.model) + '|' + baseName(r, nm))) || (g0 === 'model' && cell(r, C.model)) || (g0 === 'name' && nm && norm(nm)) || cell(r, C.model) || bc || nm; if (!key) { return; }
+            var bc = cell(r, C.barcode), nm = cell(r, C.name), key = g0 === 'row' ? 'r' + ri : (g0 === 'colorsplit' && cell(r, C.model) && (cell(r, C.model) + '|' + baseName(r, nm) + '|' + colCols.map(function (k) { return lw(cell(r, k)); }).join('|'))) || (g0 === 'modelname' && cell(r, C.model) && (cell(r, C.model) + '|' + baseName(r, nm))) || (g0 === 'model' && cell(r, C.model)) || (g0 === 'name' && nm && norm(nm)) || cell(r, C.model) || bc || nm; if (!key) { return; }
             var o = g[key]; if (!o) { o = g[key] = { key: key, name: nm || key, desc: strip(cell(r, C.desc)), cat: cell(r, C.cat), images: [], variants: [], url: cell(r, C.url), cid: cell(r, C.cid), model: cell(r, C.model), stockCode: cell(r, C.stockCode), names: [], attrs: {} }; order.push(key); }
             var ims = []; am.imgCols.forEach(function (k) { splitUrls(r[k]).forEach(function (u) { if (ims.indexOf(u) < 0) { ims.push(u); } }); });
             ims.forEach(function (u) { if (o.images.indexOf(u) < 0) { o.images.push(u); } });
             var at = {}; am.varCols.forEach(function (k) { var v = cell(r, k); if (v) { at[k] = v; (o.attrs[k] = o.attrs[k] || {})[v] = 1; } });
             if (nm) { o.names.push(nm); }
+            if (g0 === 'colorsplit' && colCols.length && !o.cadd) { var cv = colCols.map(function (k) { return cell(r, k); }).filter(Boolean).join(' '); o.cadd = 1; if (cv && lw(o.name).indexOf(lw(cv)) < 0) { o.name = o.name + ' ' + cv; o.keepName = 1; } }
             if (!o.desc) { o.desc = strip(cell(r, C.desc)); }
             o.variants.push({ barcode: bc, attrs: at, label: am.varCols.map(function (k) { return at[k]; }).filter(Boolean).join(' / '), stock: C.stock ? Math.max(0, Math.round(num(r[C.stock]))) : 0, price: C.sale ? num(r[C.sale]) : 0, list: C.list ? num(r[C.list]) : 0, images: ims });
         });
         order.forEach(function (k) {
             var o = g[k];
-            if (o.variants.length > 1 && o.names.length > 1) { var w = o.names[0].split(/\s+/), i = 0; while (i < w.length && o.names.every(function (n) { return n.split(/\s+/)[i] === w[i]; })) { i++; } if (i >= 2) { o.name = w.slice(0, i).join(' '); } }
+            if (!o.keepName && o.variants.length > 1 && o.names.length > 1) { var w = o.names[0].split(/\s+/), i = 0; while (i < w.length && o.names.every(function (n) { return n.split(/\s+/)[i] === w[i]; })) { i++; } if (i >= 2) { o.name = w.slice(0, i).join(' '); } }
             o.varyCols = Object.keys(o.attrs).filter(function (c) { return Object.keys(o.attrs[c]).length > 1; });
         });
         return { list: order.map(function (k) { return g[k]; }) };
@@ -1376,7 +1394,7 @@
                     '<div class="grid3">' + TYF.map(function (f) { return '<label class="f"><span>' + f[1] + '</span><select data-tycol="' + f[0] + '"><option value="">— yok —</option>' + keys0.map(function (k) { return '<option value="' + esc(k) + '"' + (am.col[f[0]] === k ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>' +
                     '<h3 style="font-size:14px;margin:14px 0 6px">Görsel sütunları</h3><div class="chips2">' + keys0.map(function (k) { return '<label class="chk"><input type="checkbox" data-tyimg="' + esc(k) + '"' + (am.imgCols.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(k) + '</label>'; }).join('') + '</div>' +
                     '<h3 style="font-size:14px;margin:14px 0 6px">Varyant sütunları (renk, beden, model…)</h3><div class="chips2">' + keys0.map(function (k) { return '<label class="chk"><input type="checkbox" data-tyvar="' + esc(k) + '"' + (am.varCols.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(k) + '</label>'; }).join('') + '</div>' +
-                    '<label class="f" style="max-width:380px;margin-top:12px"><span>Satırlar nasıl ürün olsun?</span><select id="ty-group"><option value="modelname"' + (am.group === 'modelname' ? ' selected' : '') + '>Aynı model kodu + aynı ürün adı = tek ilan (renk/beden seçenek olur) — önerilen</option><option value="model"' + (am.group === 'model' ? ' selected' : '') + '>Yalnızca model koduna göre tek ilan</option><option value="name"' + (am.group === 'name' ? ' selected' : '') + '>Aynı ürün adına sahip satırlar tek ürün (varyant)</option><option value="row"' + (am.group === 'row' ? ' selected' : '') + '>Her barkod / satır ayrı ürün</option></select></label></div>';
+                    '<label class="f" style="max-width:380px;margin-top:12px"><span>Satırlar nasıl ürün olsun?</span><select id="ty-group"><option value="colorsplit"' + (am.group === 'colorsplit' ? ' selected' : '') + '>Renk ayrı ilan, beden aynı ilanda seçenek — önerilen</option><option value="modelname"' + (am.group === 'modelname' ? ' selected' : '') + '>Aynı model kodu + aynı ürün adı = tek ilan (renk ve beden birlikte seçenek olur)</option><option value="model"' + (am.group === 'model' ? ' selected' : '') + '>Yalnızca model koduna göre tek ilan</option><option value="name"' + (am.group === 'name' ? ' selected' : '') + '>Aynı ürün adına sahip satırlar tek ürün (varyant)</option><option value="row"' + (am.group === 'row' ? ' selected' : '') + '>Her barkod / satır ayrı ürün</option></select></label></div>';
                 h += '<div class="card"><h2>' + ty.groups.length + ' ürün bulundu</h2><div class="grid2"><label class="f"><span>Sitede zaten varsa</span><select id="ty-mode"><option value="stock"' + (ty.mode === 'stock' ? ' selected' : '') + '>Sadece fiyat ve stoğu güncelle</option><option value="all"' + (ty.mode === 'all' ? ' selected' : '') + '>Ad, açıklama, görseller, fiyat ve stoğu güncelle</option><option value="skip"' + (ty.mode === 'skip' ? ' selected' : '') + '>Atla</option></select></label></div>';
                 var ck = Object.keys(cats).filter(Boolean);
                 if (ck.length) { h += '<h3 style="font-size:14px;margin:14px 0 6px">Kategori eşleştirme</h3><div class="grid2">' + ck.map(function (c) { return '<label class="f"><span>' + esc(c) + '</span><select data-tycat="' + esc(c) + '">' + S.cats.map(function (x) { return '<option value="' + esc(x.slug) + '"' + ((ty.map[c] || guessCat(c)) === x.slug ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>'; }).join('') + '</div>'; }
@@ -1464,7 +1482,7 @@
             if (e.target.id === 'bcat') { var v = e.target.value; if (!v) { return; } S.products.forEach(function (p) { if (q.sel[p.id]) { p.category = v === '__none' ? '' : v; } }); persist().then(function () { toast('Kategori güncellendi.'); $('#plist').innerHTML = prodTable(); }); return; } onInput(e); onFile(e); });
         document.addEventListener('click', onClick);
         document.addEventListener('pointerdown', dzDown); document.addEventListener('pointermove', dzMove); document.addEventListener('pointerup', dzUp);
-        document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); cmdkOpen(); return; } if (curView === 'editor' && window.__edKeys) { window.__edKeys(e); } });
+        document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); cmdkOpen(); return; } if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zyZY]$/.test(e.key) && curView === 'previews' && DZ.id && tplById(DZ.id) && tplById(DZ.id).kind === 'design') { var tg = e.target; if (!(tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && /^(text|number|search|)$/.test(tg.type))))) { e.preventDefault(); dzHist(/^[yY]$/.test(e.key) || e.shiftKey ? 1 : -1); return; } } if (curView === 'editor' && window.__edKeys) { window.__edKeys(e); } });
         $('#burger').addEventListener('click', function () { $('#side').classList.toggle('open'); });
         window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
         var lastHash = location.hash;
