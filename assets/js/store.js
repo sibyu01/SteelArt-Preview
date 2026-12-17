@@ -98,7 +98,7 @@
                 var type = g.dataset.type, label = g.dataset.label || '', req = !!$('[required],[data-required]', g);
                 if (type === 'file') {
                     var f = $('input[type=file]', g), file = f && f.files && f.files[0];
-                    if (file) { jobs.push(shrink(file).then(function (u) { custom.push({ label: label, type: 'file', value: u }); })); }
+                    if (file) { mod += parseFloat(g.dataset.fee) || 0; jobs.push(shrink(file).then(function (u) { custom.push({ label: label, type: 'file', value: u }); })); }
                     else if (req) { errors.push('"' + label + '" için fotoğraf yüklemelisiniz.'); }
                 } else if (type === 'color' || type === 'select') {
                     var r = $('input[type=radio]:checked', g);
@@ -108,7 +108,7 @@
                     } else if (req) { errors.push('"' + label + '" seçmelisiniz.'); }
                 } else {
                     var inp = $('input', g), v = inp ? inp.value.trim() : '';
-                    if (v) { custom.push({ label: label, type: type, value: v }); } else if (req) { errors.push('"' + label + '" alanını doldurmalısınız.'); }
+                    if (v) { mod += parseFloat(g.dataset.fee) || 0; custom.push({ label: label, type: type, value: v }); } else if (req) { errors.push('"' + label + '" alanını doldurmalısınız.'); }
                 }
             });
         }
@@ -335,9 +335,10 @@
     }
 
     /* ---------- Ürün sayfası ---------- */
+    function feeTag(o) { return +o.fee ? ' <span class="opt-fee">+' + (+o.fee) + ' ₺</span>' : ''; }
     function optionHTML(o, i, p) {
-        var id = 'o' + i, req = o.required, label = esc(o.name) + (req ? ' <span class="required">*</span>' : '');
-        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + (o.showWhen ? ' data-show="' + o.showWhen + '" hidden' : '') + '>';
+        var id = 'o' + i, req = o.required, label = esc(o.name) + (req ? ' <span class="required">*</span>' : '') + feeTag(o);
+        var role = roleOf(o), h = '<div class="option-group" data-option="' + id + '" data-type="' + o.type + '" data-label="' + esc(o.name) + '" data-role="' + role + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + (o.slot ? ' data-slot="' + esc(o.slot) + '"' : '') + (+o.fee ? ' data-fee="' + (+o.fee) + '"' : '') + (o.showWhen ? ' data-show="' + o.showWhen + '" hidden' : '') + '>';
         if (o.type === 'text') {
             h += '<label class="option-label" for="opt-' + id + '">' + label + '</label><div class="input-counter"><input type="text" id="opt-' + id + '" name="opt[' + id + ']" class="form-control js-text"' + (o.maxLength ? ' maxlength="' + o.maxLength + '"' : '') + ' placeholder="' + esc(o.placeholder) + '"' + (req ? ' required' : '') + ' autocomplete="off">' + (o.maxLength ? '<span class="counter"><span class="js-count">0</span> / ' + o.maxLength + '</span>' : '') + '</div>';
             if (o.help) { h += '<p class="help-text">' + icon('check', 14) + ' ' + esc(o.help) + '</p>'; }
@@ -403,7 +404,7 @@
             if (files.length) {
                 h += '<section class="cust-section"><h3 class="customization-title"><span class="step-no">' + (step++) + '</span> ' + (files.length > 1 ? 'Fotoğraflar' : 'Fotoğraf Yükle') + '</h3>' + files.map(function (x) {
                     var o = x.o, id = 'o' + x.i;
-                    return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + (o.showWhen ? ' data-show="' + o.showWhen + '" hidden' : '') + '>' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + '</span>' : '') +
+                    return '<div class="option-group" data-option="' + id + '" data-type="file" data-label="' + esc(o.name) + '"' + (o.side ? ' data-side="' + o.side + '"' : '') + (o.slot ? ' data-slot="' + esc(o.slot) + '"' : '') + (+o.fee ? ' data-fee="' + (+o.fee) + '"' : '') + (o.showWhen ? ' data-show="' + o.showWhen + '" hidden' : '') + '>' + (files.length > 1 ? '<span class="option-label">' + esc(o.name) + (o.required ? ' <span class="required">*</span>' : '') + feeTag(o) + '</span>' : '') +
                         '<div class="dropzone" data-dropzone><input type="file" id="opt-' + id + '" name="opt[' + id + ']" accept="image/jpeg,image/png,image/webp" ' + (o.required ? 'data-required="1" data-label="' + esc(o.name) + '"' : '') + ' hidden><div class="dropzone-empty">' + icon('image', 40) + '<div class="dropzone-text"><strong>' + esc(o.placeholder || 'Fotoğrafınızı seçin') + '</strong><small>JPG, PNG, WEBP • Maks. 10 MB' + (o.help ? ' • ' + esc(o.help) : '') + '</small><button type="button" class="btn btn-primary btn-sm" data-pick>' + icon('upload', 16) + ' Fotoğraf Seç</button></div></div><div class="dropzone-filled" hidden><img alt="Seçilen fotoğraf" class="dz-thumb"><div class="dz-meta"><strong class="dz-name"></strong><small class="dz-size"></small></div><button type="button" class="dz-remove" aria-label="Kaldır">' + icon('close', 16) + '</button></div></div></div>';
                 }).join('') + '</section>';
             }
@@ -682,7 +683,8 @@
         if (!pg) { root.innerHTML = '<div class="container pg-wrap"><div class="empty-state big"><h2>Sayfa bulunamadı</h2><p>Aradığınız sayfa yayından kaldırılmış olabilir.</p><a class="btn btn-primary" href="' + B + '/">Ana sayfaya dön</a></div></div>'; document.title = 'Sayfa bulunamadı | ' + st.logoTitle; return; }
         document.title = pg.title + ' | ' + st.logoTitle + ' ' + st.logoSub;
         var wa = 'https://wa.me/' + st.whatsapp, h = '<section class="pg-hero"><div class="container"><p class="pg-eye">' + esc(pg.eyebrow) + '</p><h1>' + esc(pg.title) + '</h1>' + (pg.intro ? '<p class="pg-intro">' + esc(pg.intro) + '</p>' : '') + '</div></section>';
-        if (pg.type === 'about') {
+        if (pg.noHero) { h = ''; }
+        if (pg.type === 'custom') { h += ''; } else if (pg.type === 'about') {
             h += '<section class="container pg-story"><div><p class="pg-eye">STEELART KUYUMCULUK</p><h2>' + esc(pg.storyTitle) + '</h2></div><div class="pg-text">' + paras(pg.story) + '<a class="btn btn-primary" href="' + B + '/urunler/">Ürünleri keşfet</a></div></section>' +
                 (pg.sections.length ? '<section class="container pg-values">' + pg.sections.map(function (s, i) { return '<article><span>0' + (i + 1) + '</span><h3>' + esc(s.t) + '</h3><p>' + nl2br(s.p) + '</p></article>'; }).join('') + '</section>' : '');
         } else if (pg.type === 'contact') {
@@ -716,7 +718,7 @@
         return '';
     }
     function previewCfg(p) {
-        if (p.preview && p.preview.tpl) { var tp = (S.previewTypes || []).filter(function (x) { return x.id === p.preview.tpl; })[0]; if (tp) { return Object.assign({}, p.preview, { kind: tp.kind, shape: tp.shape }); } }
+        if (p.preview && p.preview.tpl) { var tp = (S.previewTypes || []).filter(function (x) { return x.id === p.preview.tpl; })[0]; if (tp) { return Object.assign({}, p.preview, { kind: tp.kind, shape: tp.shape, design: tp.design }); } }
         if (p.preview && p.preview.kind) { return p.preview; }
         var t = p.options.map(function (o) { return o.type; });
         if (t.indexOf('file') > -1) { return { kind: 'photo', shape: 'round' }; }
@@ -747,6 +749,7 @@
         return s;
     }
     function drawPreview(cfg, st) {
+        if (cfg.kind === 'design' && window.SAPV) { return window.SAPV.draw(cfg.design, st); }
         var hex = st.hex || '#d4af37', sh = cfg.shape, k = cfg.kind, svg = '', hint = '';
         var defs = mgrad('mg', hex) + '<filter id="ds" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#000" flood-opacity=".28"/></filter><filter id="gray"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="1.15" intercept="-.04"/><feFuncG type="linear" slope="1.15" intercept="-.04"/><feFuncB type="linear" slope="1.15" intercept="-.04"/></feComponentTransfer></filter>';
         var fontCss = st.font ? st.font.css : "'Playfair Display',serif", up = st.font && st.font.upper;
@@ -830,6 +833,11 @@
             ['L', 'R'].forEach(function (sd) { var rr = $('.option-group[data-side=' + sd + '][data-type=select] input:checked', form); if (rr) { var t = rr.dataset.text || ''; st.sel[sd] = /foto/i.test(t) ? 'photo' : /yaz/i.test(t) ? 'text' : 'plain'; } });
             if (tl) { st.textL = tl.value; } if (tr) { st.textR = tr.value; }
             ['L', 'R'].forEach(function (sd) { var im = $('.option-group[data-side=' + sd + '][data-type=file]:not([hidden]) .dropzone-filled:not([hidden]) .dz-thumb', form); if (im) { st['photo' + sd] = im.src; } });
+            st.slots = {};
+            $$('.option-group[data-slot]', form).forEach(function (g) {
+                var sv = st.slots[g.dataset.slot] = {}, ty = g.dataset.type, ip = $('input:not([type=radio])', g);
+                if (ty === 'file') { var im2 = $('.dropzone-filled:not([hidden]) .dz-thumb', g); if (im2) { sv.photo = im2.src; } } else if (ty === 'date') { sv.date = ip ? ip.value : ''; } else if (ip) { sv.text = ip.value; }
+            });
             if (texts[0]) { st.name = texts[0].value; st.placeholder = texts[0].placeholder.replace(/^Örn[.:]*\s*/i, ''); }
             if (texts[1]) { st.letters = texts[1].value; }
             var dt = $('.option-group[data-type=date] input', form); if (dt) { st.date = dt.value; }

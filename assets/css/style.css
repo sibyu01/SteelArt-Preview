@@ -1953,3 +1953,4 @@ a.pg-ch:hover{border-color:var(--gold,#c9a227)}.pg-ch strong{display:block}.pg-c
 .color-dot.has-img{cursor:pointer;transition:transform .15s}.color-dot.has-img:hover{transform:scale(1.25)}
 .color-more{font-size:11px;color:var(--text-light);align-self:center;margin-left:2px}
 .swatch input:disabled~.swatch-dot{opacity:.35;filter:grayscale(.6)}.swatch input:disabled{cursor:not-allowed}
+.opt-fee{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:#f3ead0;color:#7a5d00;font-size:12px;font-weight:700}
