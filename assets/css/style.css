@@ -1954,3 +1954,7 @@ a.pg-ch:hover{border-color:var(--gold,#c9a227)}.pg-ch strong{display:block}.pg-c
 .color-more{font-size:11px;color:var(--text-light);align-self:center;margin-left:2px}
 .swatch input:disabled~.swatch-dot{opacity:.35;filter:grayscale(.6)}.swatch input:disabled{cursor:not-allowed}
 .opt-fee{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:#f3ead0;color:#7a5d00;font-size:12px;font-weight:700}
+.low-stock{display:inline-block;background:#fdecea;color:#b3261e;font-weight:700;font-size:12.5px;padding:2px 9px;border-radius:99px}
+.low-tag{display:inline-block;margin-top:4px;color:#b3261e;font-size:12px;font-weight:700}
+.card-old{color:#999;font-size:.8em;font-weight:400;margin-left:4px}
+.camp-tag{display:inline-block;margin-left:6px;background:#a8801a;color:#fff;font-size:11px;padding:2px 7px;border-radius:10px}

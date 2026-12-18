@@ -55,6 +55,15 @@
         ['settings', 'cms', 'texts', 'imgs'].forEach(function (k) { o[k] = o[k] || {}; for (var x in (over[k] || {})) { o[k][x] = over[k][x]; } });
         if (over.discounts) { o.discounts = over.discounts; } if (over.blocks) { o.blocks = over.blocks; }
         ['layout', 'style', 'themes', 'previewTypes', 'optSets', 'contentSets'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } }); if (over.live) { o.live = over.live; }
+        var today = new Date().toISOString().slice(0, 10);
+        ((o.discounts && o.discounts.campaigns) || []).forEach(function (c) {
+            if (!c.active || (c.from && today < c.from) || (c.to && today > c.to)) { return; }
+            (o.products || []).forEach(function (p) {
+                var okP = c.scope === 'prods' ? (c.prods || []).indexOf(p.id) > -1 : c.scope === 'cats' ? (c.cats || []).indexOf(p.category) > -1 : true;
+                if (!okP) { return; } var b0 = p.cp0 || p.price, v = Number(c.value) || 0, np = c.type === 'fixed' ? b0 - v : b0 * (1 - v / 100);
+                np = Math.max(1, Math.round(np)); if (np < p.price) { p.cp0 = b0; p.compare = Math.max(p.compare || 0, b0); p.price = np; p.campaign = c.badge || c.name || ''; }
+            });
+        });
         (o.products || []).forEach(function (p) { // ortak şablonları ürüne uygula
             if (p.optSets && p.optSets.length) { var pre = []; p.optSets.forEach(function (id) { var st = (o.optSets || []).filter(function (x) { return x.id === id; })[0]; if (st) { st.options.forEach(function (op) { pre.push(JSON.parse(JSON.stringify(op))); }); } }); p.options = pre.concat(p.options || []); }
             if (p.contentSet) { var cs = (o.contentSets || []).filter(function (x) { return x.id === p.contentSet; })[0]; if (cs) { ['features', 'highlights', 'tabFeatures', 'tabShipping', 'tabReturn', 'stockNote'].forEach(function (k) { if (cs.content[k] !== undefined) { p[k] = cs.content[k]; } }); } }
@@ -68,6 +77,7 @@
         (p.options || []).forEach(function (o) { if (o.type === 'color') { o.values.forEach(function (v) { out.push({ name: v.label, hex: v.hex || '#ddd', img: v.image ? img(v.image) : '' }); }); } });
         return out;
     }
+    function lowN(p) { var n = S.settings.lowStock === undefined || S.settings.lowStock === '' ? 5 : +S.settings.lowStock; return n > 0 && p.stock > 0 && p.stock <= n; }
     function needsOptions(p) { return (p.options || []).some(function (o) { return o.required; }); }
 
     /* ---------- Sepet ---------- */
@@ -145,7 +155,7 @@
         h += '<button type="button" class="wishlist-btn" data-wishlist="' + esc(p.id) + '" aria-label="Favorilere ekle" aria-pressed="false">' + icon('heart', 18) + '</button>';
         h += '<a href="' + pUrl(p) + '" class="product-card-media" tabindex="-1" aria-hidden="true">' + (im ? '<img src="' + esc(im) + '" alt="' + esc(p.name) + '" loading="lazy">' : '<span class="img-placeholder">' + icon('gem', 36) + '</span>') + '</a></div>';
         h += '<div class="product-card-body"><h3 class="product-card-title"><a href="' + pUrl(p) + '">' + esc(p.name) + '</a></h3>';
-        h += '<div class="product-card-price">' + money(p.price) + ' <small>TL</small></div>';
+        h += '<div class="product-card-price">' + money(p.price) + ' <small>TL</small>' + (p.compare > p.price ? ' <s class="card-old">' + money(p.compare) + '</s>' : '') + '</div>' + (lowN(p) ? '<span class="low-tag">Son ' + p.stock + ' adet</span>' : '') + (p.campaign ? '<span class="camp-tag">' + esc(p.campaign) + '</span>' : '');
         if (p.rc) { h += '<div class="product-card-rating">' + stars(p.rating) + '<span>(' + p.rc + ')</span></div>'; }
         h += '<div class="product-card-footer"><div class="color-info">';
         if (colors.length) {
@@ -396,7 +406,7 @@
         h += '<div class="tab-content" id="tab-shipping">' + ship.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div><div class="tab-content" id="tab-return">' + ret.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div></div></div>';
         // sağ
         h += '<div class="product-info"><div class="product-badge-row">' + (p.badge ? '<span class="badge-custom">' + icon('gem', 14) + ' ' + esc(p.badge) + '</span>' : '<span></span>') + '</div>';
-        h += '<div class="title-row"><h1 class="product-title">' + esc(p.name) + '</h1><div class="stock-status ' + (inStock ? '' : 'out') + '"><span class="stock-main"><span class="dot"></span> ' + (inStock ? 'Stokta Var' : 'Tükendi') + '</span>' + (inStock ? '<span class="stock-note">' + esc(p.stockNote || 'Aynı gün kargoya verilir.') + '</span>' : '') + '</div></div>';
+        h += '<div class="title-row"><h1 class="product-title">' + esc(p.name) + '</h1><div class="stock-status ' + (inStock ? '' : 'out') + '"><span class="stock-main"><span class="dot"></span> ' + (inStock ? 'Stokta Var' : 'Tükendi') + '</span>' + (inStock ? (lowN(p) ? '<span class="low-stock">Son ' + p.stock + ' adet!</span>' : '<span class="stock-note">' + esc(p.stockNote || 'Aynı gün kargoya verilir.') + '</span>') : '') + '</div></div>';
         if (p.rc > 0) { h += '<div class="product-rating">' + stars(p.rating) + '<span>(' + p.rc + ' Değerlendirme)</span></div>'; }
         if (p.short) { h += '<p class="product-desc">' + esc(p.short) + '</p>'; }
         h += '<div class="product-price" data-base="' + p.price + '"><span id="price-value">' + money(p.price) + '</span> <span class="cur">TL</span>' + (p.compare > p.price ? '<s class="compare-price">' + money(p.compare) + ' TL</s>' : '') + '</div>';
@@ -451,7 +461,14 @@
     function setCouponCode(c) { try { if (c) { localStorage.setItem(COUPON_KEY, c); } else { localStorage.removeItem(COUPON_KEY); } } catch (e) { } }
     function inRange(d) { var t = new Date().toISOString().slice(0, 10); return (!d.from || t >= d.from) && (!d.to || t <= d.to); }
     function elig(items, d) {
-        var base = 0; items.forEach(function (i) { var p = bySlug[i.slug]; if (!d.cats || !d.cats.length || (p && d.cats.indexOf(p.category) > -1)) { base += i.price * i.quantity; } }); return base;
+        var base = 0; items.forEach(function (i) { var p = bySlug[i.slug], okC = !d.cats || !d.cats.length || (p && d.cats.indexOf(p.category) > -1), okP = !d.prods || !d.prods.length || (p && d.prods.indexOf(p.id) > -1); if (okC && okP) { base += i.price * i.quantity; } }); return base;
+    }
+    function units(items, d) { var u = []; items.forEach(function (i) { var p = bySlug[i.slug]; if ((!d.cats || !d.cats.length || (p && d.cats.indexOf(p.category) > -1)) && (!d.prods || !d.prods.length || (p && d.prods.indexOf(p.id) > -1))) { for (var k = 0; k < i.quantity; k++) { u.push(i.price); } } }); return u.sort(function (a, b) { return b - a; }); }
+    function ruleAmount(d, items) {
+        var u = units(items, d), a = 0, X, Y, N, k;
+        if (d.type === 'buyxpayy') { X = Math.max(2, +d.buy || 3); Y = Math.max(1, Math.min(X - 1, +d.pay || 2)); for (k = 0; k + X <= u.length; k += X) { for (var j = k + Y; j < k + X; j++) { a += u[j]; } } return Math.round(a * 100) / 100; }
+        if (d.type === 'nth') { N = Math.max(2, +d.n || 2); for (k = N - 1; k < u.length; k += N) { a += u[k] * (Number(d.value) || 0) / 100; } return Math.round(a * 100) / 100; }
+        return amountOf(d, elig(items, d));
     }
     function amountOf(d, base) { var a = d.type === 'percent' ? base * (Number(d.value) || 0) / 100 : Math.min(Number(d.value) || 0, base); return Math.round(Math.min(a, base) * 100) / 100; }
     function priceCart(items, code) {
@@ -462,7 +479,7 @@
         (DS.auto || []).forEach(function (d) {
             if (!d.active || !inRange(d)) { return; }
             var okTotal = !(Number(d.minTotal) > 0) || sub >= d.minTotal, okQty = !(Number(d.minQty) > 0) || qty >= d.minQty;
-            if (okTotal && okQty) { var a = amountOf(d, elig(items, d)); if (a > 0 && (!best || a > best.amount)) { best = { name: d.name || 'İndirim', amount: a }; } }
+            if (okTotal && okQty) { if (d.type === 'ship') { res.freeShip = true; res.lines.push({ label: (d.name || 'Ücretsiz kargo'), amount: 0 }); } else { var a = ruleAmount(d, items); if (a > 0 && (!best || a > best.amount)) { best = { name: d.name || 'İndirim', amount: a }; } } }
             else if (d.name) { if (!okTotal) { res.hints.push(money(d.minTotal - sub) + ' TL daha ekleyin: ' + d.name); } else if (!okQty) { res.hints.push((d.minQty - qty) + ' ürün daha ekleyin: ' + d.name); } }
         });
         var disc = 0; if (best) { res.lines.push({ label: best.name, amount: best.amount }); disc += best.amount; }
@@ -562,9 +579,10 @@
         L.push('', '*MÜŞTERİ BİLGİLERİ*', 'Ad Soyad: ' + cu.name, 'Telefon: ' + cu.phone);
         if (cu.email) { L.push('E-posta: ' + cu.email); }
         L.push('', '*TESLİMAT ADRESİ*', cu.address, cu.hood + ' Mah. · ' + cu.district + ' / ' + cu.city + (cu.zip ? ' · ' + cu.zip : ''));
-        L.push('', '*SİPARİŞ DETAYI*');
+        L.push('', '*SİPARİŞ DETAYI* (' + items.reduce(function (t, i) { return t + i.quantity; }, 0) + ' ürün)');
         items.forEach(function (i, n) {
-            L.push((n + 1) + ') *' + i.name + '*');
+            var pp = bySlug[i.slug]; L.push((n + 1) + ') *' + i.name + '*' + ((i.customization || []).length ? ' ✎ KİŞİYE ÖZEL' : '') + (pp ? '\n   ' + location.origin + pUrl(pp) : ''));
+            if ((i.customization || []).length) { L.push('   Kişiselleştirme:'); }
             (i.customization || []).forEach(function (c) { L.push('   • ' + c.label + ': ' + lineVal(c)); });
             L.push('   Adet: ' + i.quantity + ' × ' + money(i.price) + ' TL = *' + money(i.price * i.quantity) + ' TL*');
         });
