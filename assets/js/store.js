@@ -54,7 +54,11 @@
         ['products', 'cats', 'topbar', 'menu', 'footerQuick', 'footerService', 'pages', 'reviews'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } });
         ['settings', 'cms', 'texts', 'imgs'].forEach(function (k) { o[k] = o[k] || {}; for (var x in (over[k] || {})) { o[k][x] = over[k][x]; } });
         if (over.discounts) { o.discounts = over.discounts; } if (over.blocks) { o.blocks = over.blocks; }
-        ['layout', 'style', 'themes', 'previewTypes'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } }); if (over.live) { o.live = over.live; }
+        ['layout', 'style', 'themes', 'previewTypes', 'optSets', 'contentSets'].forEach(function (k) { if (over[k]) { o[k] = over[k]; } }); if (over.live) { o.live = over.live; }
+        (o.products || []).forEach(function (p) { // ortak şablonları ürüne uygula
+            if (p.optSets && p.optSets.length) { var pre = []; p.optSets.forEach(function (id) { var st = (o.optSets || []).filter(function (x) { return x.id === id; })[0]; if (st) { st.options.forEach(function (op) { pre.push(JSON.parse(JSON.stringify(op))); }); } }); p.options = pre.concat(p.options || []); }
+            if (p.contentSet) { var cs = (o.contentSets || []).filter(function (x) { return x.id === p.contentSet; })[0]; if (cs) { ['features', 'highlights', 'tabFeatures', 'tabShipping', 'tabReturn', 'stockNote'].forEach(function (k) { if (cs.content[k] !== undefined) { p[k] = cs.content[k]; } }); } }
+        });
         return o;
     }
     function catName(slug) { var c = S.cats.filter(function (x) { return x.slug === slug; })[0]; return c ? c.name : ''; }
