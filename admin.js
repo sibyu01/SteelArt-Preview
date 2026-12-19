@@ -170,7 +170,7 @@
             var cats = '<option value="">Tüm kategoriler</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '"' + (q.cat === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
             function so(v, t) { return '<option value="' + v + '"' + (q.sort === v ? ' selected' : '') + '>' + t + '</option>'; }
             function st(v, t) { return '<option value="' + v + '"' + (q.st === v ? ' selected' : '') + '>' + t + '</option>'; }
-            return '<div class="wrap"><div class="head"><h1>Ürünler</h1><span class="sp"></span><a class="btn" href="#/trendyol">Trendyol\'dan aktar</a><a class="btn pri" href="#/products/new">+ Ürün ekle</a></div><div class="card" style="padding:0"><div style="padding:12px 12px 0"><div class="tools"><input type="search" id="psearch" placeholder="Ürün adı veya barkod ara…" value="' + esc(q.s) + '">' +
+            return '<div class="wrap"><div class="head"><h1>Ürünler</h1><span class="sp"></span><a class="btn" href="#/trendyol">Trendyol\'dan aktar</a><a class="btn pri" href="#/products/new">+ Ürün ekle</a></div>' + mgBanner() + '<div class="card" style="padding:0"><div style="padding:12px 12px 0"><div class="tools"><input type="search" id="psearch" placeholder="Ürün adı veya barkod ara…" value="' + esc(q.s) + '">' +
                 '<select id="pstatus">' + st('', 'Tüm durumlar') + st('1', 'Yayında') + st('0', 'Taslak') + st('out', 'Stoğu biten') + st('low', 'Stoğu azalan (≤5)') + st('ok', 'Stokta olan') + '</select>' +
                 '<select id="pcat">' + cats + '</select>' +
                 '<select id="psrc"><option value="">Tüm kaynaklar</option><option value="ty"' + (q.src === 'ty' ? ' selected' : '') + '>Trendyol\'dan gelenler</option><option value="own"' + (q.src === 'own' ? ' selected' : '') + '>Elle eklenenler</option></select>' +
@@ -320,7 +320,7 @@
         var list = prodFiltered(), ids = {}; S.products.forEach(function (p) { ids[p.id] = 1; }); Object.keys(q.sel).forEach(function (k) { if (!ids[k]) { delete q.sel[k]; } });
         var nsel = Object.keys(q.sel).length, vis = list.filter(function (p) { return q.sel[p.id]; }).length;
         var filt = q.s || q.st || q.cat || q.src;
-        var bar = nsel ? '<div class="bulk"><b>' + nsel + ' ürün seçili</b><button class="btn sm" data-a="bpub">Yayına al</button><button class="btn sm" data-a="bdraft">Taslağa al</button><button class="btn sm" data-a="bpanel" data-k="p">Fiyat…</button><button class="btn sm" data-a="bpanel" data-k="s">Stok…</button><button class="btn sm" data-a="bpanel" data-k="g">Hediye paketi…</button><button class="btn sm" data-a="bdupl">Çoğalt</button><select id="bset">' + bsetOpts() + '</select><select id="bcat"><option value="">Kategori değiştir…</option><option value="__none">Kategorisiz</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><button class="btn sm dng" data-a="bdel">Sil</button><span class="sp"></span><button class="btn sm" data-a="bclear">Seçimi kaldır</button></div>' + (BP ? bulkPanel() : '') : '';
+        var bar = nsel ? '<div class="bulk"><b>' + nsel + ' ürün seçili</b><button class="btn sm" data-a="bpub">Yayına al</button><button class="btn sm" data-a="bdraft">Taslağa al</button><button class="btn sm" data-a="bpanel" data-k="p">Fiyat…</button><button class="btn sm" data-a="bpanel" data-k="s">Stok…</button><button class="btn sm" data-a="bmerge" title="Seçili ilanları tek ilanda renk/model seçeneği yap">Birleştir</button><button class="btn sm" data-a="bpanel" data-k="g">Hediye paketi…</button><button class="btn sm" data-a="bdupl">Çoğalt</button><select id="bset">' + bsetOpts() + '</select><select id="bcat"><option value="">Kategori değiştir…</option><option value="__none">Kategorisiz</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><button class="btn sm dng" data-a="bdel">Sil</button><span class="sp"></span><button class="btn sm" data-a="bclear">Seçimi kaldır</button></div>' + (BP ? bulkPanel() : '') : '';
         var info = '<div class="plinfo">' + list.length + ' ürün' + (filt ? ' (toplam ' + S.products.length + ')' : '') + (filt ? ' <button class="btn sm" data-a="pclear">Filtreleri temizle</button>' : '') + '</div>';
         if (!list.length) { return info + '<div class="empty">Ürün bulunamadı.</div>'; }
         return info + bar + '<table class="t"><thead><tr><th style="width:34px"><input type="checkbox" data-a="psall"' + (vis === list.length && vis ? ' checked' : '') + ' aria-label="Tümünü seç"></th><th>Ürün</th><th>Durum</th><th style="text-align:right">Fiyat</th><th>Stok</th><th class="hm">Kategori</th></tr></thead><tbody>' + list.map(function (p) {
@@ -1049,6 +1049,10 @@
     function onInput(e) {
         var el = e.target, b = el.dataset && el.dataset.b;
         if (el.dataset && el.dataset.a === 'catos') {         var cc = S.cats[+el.dataset.i]; cc.optSets = cc.optSets || []; var ix = cc.optSets.indexOf(el.dataset.id); if (el.checked && ix < 0) { cc.optSets.push(el.dataset.id); } else if (!el.checked && ix > -1) { cc.optSets.splice(ix, 1); } mark(); return; }
+        if (el.dataset && el.dataset.a === 'mgmain' && MG) { MG.main = el.dataset.id; return; }
+        if (el.dataset && el.dataset.mg && MG) { var mm = el.dataset.mg.split(':'), mv = MG.vals[mm[1]]; mv[mm[0]] = el.value; if (mm[0] === 'hex') { mv.hx = 1; } else if (!mv.hx) { var gh = guessHex(el.value); if (gh) { mv.hex = gh; var ci = $('[data-mg="hex:' + mm[1] + '"]'); if (ci) { ci.value = gh; } } } return; }
+        if (el.id === 'mg-name' && MG) { var wasC = /renk|color/i.test(MG.name); MG.name = el.value; if (wasC !== /renk|color/i.test(MG.name) && e.type === 'change') { renderMain(); } return; }
+        if (el.id === 'mg-after' && MG) { MG.after = el.value; return; }
         if (el.dataset && el.dataset.osel) { OSL[el.dataset.osel] = el.checked; var ob = $('[data-a=ordlabels]'); if (ob) { var n9 = Object.keys(OSL).filter(function (k) { return OSL[k]; }).length; ob.textContent = 'Etiket yazdır' + (n9 ? ' (' + n9 + ')' : ''); } return; }
         if (el.dataset && el.dataset.pdone) { var pm = el.dataset.pdone.split(':'), po = ORD[+pm[0]]; po.items[+pm[1]].done = el.checked; if (po.items.every(function (x) { return x.done; }) && po.status === 'new') { po.status = 'prep'; } ordPut(); renderMain(); return; }
         if (el.id === 'rep-r') { RR = el.value; renderMain(); return; }
@@ -1086,7 +1090,55 @@
         if (tm) { var oo = getp(b.replace(/\.type$/, '')); if (oo && (v === 'color' || v === 'select') && !(oo.values || []).length) { oo.values = OPT[v]().values; } }
         if (el.dataset.re && e.type === 'change') { renderMain(); }
     }
-    var BP = '';
+    var BP = '', MG = null, MGUNDO = null;
+    function mgGuess(list) {
+        var toks = list.map(function (p) { return p.name.split(/\s+/); }), common = toks[0].filter(function (t) { return toks.every(function (a) { return a.indexOf(t) > -1; }); });
+        return toks.map(function (a, i) { var d = a.filter(function (t) { return common.indexOf(t) < 0; }).join(' ').trim(); return d || ''; });
+    }
+    function mgOpen(pick) {
+        var g = mgGuess(pick), vals = {};
+        pick.forEach(function (p, i) { vals[p.id] = { label: g[i] || ('Seçenek ' + (i + 1)), hex: guessHex(g[i] || '') || '#c9a227' }; });
+        MG = { ids: pick.map(function (p) { return p.id; }), main: pick[0].id, name: 'Renk', after: 'del', vals: vals };
+    }
+    function mgPanel() {
+        var list = MG.ids.map(function (id) { return S.products.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean), isC = /renk|color/i.test(MG.name);
+        return '<div class="bulkp mgp"><b>İlanları birleştir</b><p class="sub" style="margin:0;flex:1 1 100%">Seçili ilanlar tek ilan olur; her biri bir seçenek değeri (örn. renk) olarak eklenir. Her ilanın görseli o seçenek seçilince gösterilir, fiyat farkı ve stok korunur. <b>Ana ilan</b> sayfa başlığını, açıklamayı ve diğer ayarları taşır.</p>' +
+            '<label class="f" style="flex:1 1 200px"><span>Seçenek adı</span><input id="mg-name" list="mg-dl" value="' + esc(MG.name) + '"><datalist id="mg-dl"><option value="Renk"><option value="Model"><option value="Beden"><option value="Boyut"><option value="Uzunluk"><option value="Kaplama"></datalist></label>' +
+            '<div class="mgl" style="flex:1 1 100%">' + list.map(function (p) { var v = MG.vals[p.id]; return '<div class="mgr"><label class="mgm" title="Ana ilan"><input type="radio" name="mgmain" data-a="mgmain" data-id="' + esc(p.id) + '"' + (MG.main === p.id ? ' checked' : '') + '><small>Ana</small></label>' + thumb(p) + '<div class="mgn"><b>' + esc(p.name) + '</b><small>' + money(p.price) + ' TL · ' + (p.stock || 0) + ' adet' + (p.ty && p.ty.barcode ? ' · ' + esc(p.ty.barcode) : '') + '</small></div><input class="mgv" data-mg="label:' + esc(p.id) + '" value="' + esc(v.label) + '" placeholder="' + esc(MG.name) + ' adı (örn. Siyah)">' + (isC ? '<input type="color" class="mgc" data-mg="hex:' + esc(p.id) + '" value="' + esc(v.hex) + '">' : '') + '</div>'; }).join('') + '</div>' +
+            '<label class="f" style="flex:1 1 220px"><span>Birleşince diğer ilanlar</span><select id="mg-after"><option value="del"' + (MG.after === 'del' ? ' selected' : '') + '>Silinsin (geri alınabilir)</option><option value="draft"' + (MG.after === 'draft' ? ' selected' : '') + '>Taslağa alınsın</option></select></label>' +
+            '<small style="flex:1 1 100%;color:#7b7466">Not: Ana ilan dışındaki ilanların kendi kişiselleştirme seçenekleri aktarılmaz. İlan görselleri ana ilana eklenir.</small>' +
+            '<button class="btn sm pri" data-a="mgapply">Birleştir (' + list.length + ' ilan → 1)</button><button class="btn sm" data-a="mgcancel">Vazgeç</button></div>';
+    }
+    function mgApply() {
+        var list = MG.ids.map(function (id) { return S.products.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean), main = list.filter(function (x) { return x.id === MG.main; })[0], rest = list.filter(function (x) { return x !== main; });
+        var name = (MG.name || '').trim(); if (!name) { toast('Seçenek adı yazın.'); return; }
+        var labs = list.map(function (x) { return (MG.vals[x.id].label || '').trim(); }); if (labs.some(function (l) { return !l; }) || labs.some(function (l, i) { return labs.indexOf(l) !== i; })) { toast('Her ilan için farklı bir seçenek adı yazın.'); return; }
+        MGUNDO = { main: JSON.parse(JSON.stringify(main)), removed: rest.map(function (x) { return JSON.parse(JSON.stringify(x)); }), idx: S.products.indexOf(main) };
+        var isC = /renk|color/i.test(name), minP = Math.min.apply(null, list.map(function (x) { return +x.price || 0; }));
+        var mk = function (x) { var v = MG.vals[x.id], t = x.ty || {}; var o = { label: v.label.trim(), sub: '', price: Math.round(((+x.price || 0) - minP) * 100) / 100, hex: isC ? v.hex : '', stock: +x.stock || 0, barcode: t.barcode || (allBarcodes(x)[0] || '') }; if (x.images[0]) { o.image = x.images[0]; } return o; };
+        var opt = (main.options || []).filter(function (o) { return (o.type === 'select' || o.type === 'color') && o.name.toLowerCase() === name.toLowerCase(); })[0], oldMain = +main.price || 0;
+        if (opt) {
+            opt.values.forEach(function (v) { v.price = Math.round((oldMain + (+v.price || 0) - minP) * 100) / 100; });
+            rest.forEach(function (x) { opt.values.push(mk(x)); });
+        } else {
+            var vals = list.map(mk); main.options = [{ name: name, type: isC ? 'color' : 'select', required: true, placeholder: '', maxLength: 0, help: '', role: 'none', values: vals }].concat(main.options || []);
+        }
+        rest.forEach(function (x) { x.images.forEach(function (im) { if (main.images.indexOf(im) < 0) { main.images.push(im); } }); main.compare = Math.max(+main.compare || 0, +x.compare || 0); });
+        main.price = minP; if (main.compare && main.compare <= minP) { main.compare = 0; } syncStock(main);
+        var rid = rest.map(function (x) { return x.id; });
+        if (MG.after === 'del') { S.products = S.products.filter(function (x) { return rid.indexOf(x.id) < 0; }); } else { rest.forEach(function (x) { x.active = false; }); }
+        S.products.forEach(function (x) { if (x.related) { x.related = x.related.filter(function (r) { return rid.indexOf(r) < 0; }); } });
+        var D = S.discounts || {}; ['coupons', 'auto', 'campaigns'].forEach(function (k) { (D[k] || []).forEach(function (d) { if (d.prods) { d.prods = d.prods.map(function (r) { return rid.indexOf(r) > -1 ? main.id : r; }).filter(function (r, i, a) { return a.indexOf(r) === i; }); } }); });
+        MGUNDO.after = MG.after; MG = null; BP = ''; q.sel = {};
+        return persist().then(function () { toast(list.length + ' ilan tek ilanda birleştirildi.'); renderMain(); });
+    }
+    function mgUndo() {
+        if (!MGUNDO) { return; } var u = MGUNDO, i = S.products.map(function (x) { return x.id; }).indexOf(u.main.id);
+        if (i > -1) { S.products[i] = u.main; }
+        u.removed.forEach(function (r) { var j = S.products.map(function (x) { return x.id; }).indexOf(r.id); if (j > -1) { S.products[j] = r; } else { S.products.splice(Math.min(u.idx + 1, S.products.length), 0, r); } });
+        MGUNDO = null; return persist().then(function () { toast('Birleştirme geri alındı.'); renderMain(); });
+    }
+    function mgBanner() { return MGUNDO ? '<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><span><b>' + esc(MGUNDO.main.name) + '</b> ilanı birleştirildi.</span><button class="btn sm" data-a="mgundo">Geri al</button></div>' : ''; }
     function bsetOpts() {
         var o = '<option value="">Şablon uygula…</option>';
         if (S.optSets.length) { o += '<optgroup label="Kişiselleştirme şablonu ekle">' + S.optSets.map(function (x) { return '<option value="os:' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '<option value="os-clear">Şablon bağlantılarını kaldır</option></optgroup>'; }
@@ -1100,6 +1152,7 @@
             return '<div class="bulkp"><b>Toplu fiyat güncelleme</b><select id="bp-op"><option value="pup">% zam</option><option value="pdn">% indirim</option><option value="add">+ TL ekle</option><option value="sub">− TL düş</option><option value="set">Sabit fiyat yap</option></select><input type="number" id="bp-val" min="0" step="0.01" placeholder="Değer"><select id="bp-rd"><option value="">Yuvarlama yok</option><option value="90">Sonu ,90</option><option value="99">Sonu ,99</option><option value="int">Tam TL</option></select><label class="chk"><input type="checkbox" id="bp-cmp"> İndirimde eski fiyatı üstü çizili göster</label><button class="btn sm pri" data-a="bpapply">Uygula</button><button class="btn sm" data-a="bpanel" data-k="">Kapat</button></div>';
         }
         if (BP === 'g') { return '<div class="bulkp"><b>Toplu hediye paketi</b><select id="bg-op"><option value="on">Seçili ürünlerde aç</option><option value="off">Seçili ürünlerde kapat</option><option value="fee">Sadece ücreti güncelle</option></select><input type="number" id="bg-fee" min="0" step="1" placeholder="Ücret (TL)" value="' + (+S.settings.giftFee || '') + '"><label class="chk"><input type="checkbox" id="bg-note" checked> Hediye notu da açık olsun</label><button class="btn sm pri" data-a="bgapply">Uygula</button><button class="btn sm" data-a="bpanel" data-k="">Kapat</button></div>'; }
+        if (BP === 'm' && MG) { return mgPanel(); }
         return '<div class="bulkp"><b>Toplu stok güncelleme</b><select id="bs-op"><option value="set">Stoğu şu yap</option><option value="add">Stoğa ekle</option><option value="sub">Stoktan düş</option></select><input type="number" id="bs-val" min="0" step="1" placeholder="Adet"><small>Beden/renk bazlı stok takibi olan ürünler atlanır.</small><button class="btn sm pri" data-a="bsapply">Uygula</button><button class="btn sm" data-a="bpanel" data-k="">Kapat</button></div>';
     }
     function bulkPrice(pick) {
@@ -1152,6 +1205,11 @@
         if (a === 'psall') { var l = prodFiltered(); if (el.checked) { l.forEach(function (p) { q.sel[p.id] = 1; }); } else { l.forEach(function (p) { delete q.sel[p.id]; }); } $('#plist').innerHTML = prodTable(); return; }
         if (a === 'bclear') { q.sel = {}; BP = ''; $('#plist').innerHTML = prodTable(); return; }
         if (a === 'bpanel') { BP = el.dataset.k; renderMain(); return; }
+        if (a === 'mgundo') { mgUndo(); return; }
+        if (a === 'mgcancel') { MG = null; BP = ''; renderMain(); return; }
+        if (a === 'mgmain') { MG.main = el.dataset.id; return; }
+        if (a === 'mgapply') { mgApply(); return; }
+        if (a === 'bmerge') { var mp = S.products.filter(function (x) { return q.sel[x.id]; }); if (mp.length < 2) { toast('Birleştirmek için en az 2 ilan seçin.'); return; } mgOpen(mp); BP = 'm'; renderMain(); return; }
         if (a === 'pclear') { q.s = q.st = q.cat = q.src = ''; renderMain(); return; }
         if (!ids.length) { return; }
         var pick = S.products.filter(function (p) { return q.sel[p.id]; });
@@ -1166,7 +1224,7 @@
     function onClick(e) {
         if (e.target.closest('[data-nogo]')) { var ck = e.target.closest('[data-psel]'); if (ck) { if (ck.checked) { q.sel[ck.dataset.psel] = 1; } else { delete q.sel[ck.dataset.psel]; } $('#plist').innerHTML = prodTable(); } return; }
         var go = e.target.closest('[data-go]'); if (go) { location.hash = go.dataset.go; return; }
-        var ba = e.target.closest('[data-a]'); if (ba && /^(psall|bpub|bdraft|bdel|bclear|pclear|bpanel|bpapply|bsapply|bdupl|bgapply)$/.test(ba.dataset.a)) { bulk(ba); return; }
+        var ba = e.target.closest('[data-a]'); if (ba && /^(psall|bpub|bdraft|bdel|bclear|pclear|bpanel|bpapply|bsapply|bdupl|bgapply|mgundo|mgcancel|mgmain|mgapply|bmerge)$/.test(ba.dataset.a)) { bulk(ba); return; }
         var tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; renderMain(); return; }
         var dt = e.target.closest('[data-dtab]'); if (dt) { dtab = dt.dataset.dtab; renderMain(); return; }
         var el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT') { return; }
