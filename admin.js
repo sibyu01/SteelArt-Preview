@@ -134,24 +134,37 @@
     function bkDays() { try { var t = +localStorage.getItem('sa-bk'); return t ? Math.floor((Date.now() - t) / 86400000) : null; } catch (x) { return null; } }
     var routes = {
         dash: function () {
-            var act = S.products.filter(function (p) { return p.active; }), low = S.products.filter(function (p) { return p.stock <= 5; }), st = S.settings;
+            ordLoad();
+            var act = S.products.filter(function (p) { return p.active; }), st = S.settings, hr = new Date().getHours();
+            var out = S.products.filter(function (p) { return p.active && p.stock <= 0; }), low = S.products.filter(function (p) { return p.active && p.stock > 0 && p.stock <= 5; }), drafts = S.products.length - act.length;
             var ck = [
                 ['WhatsApp sipariş numarası', !!(st.whatsapp && /\d{10}/.test(String(st.whatsapp).replace(/\D/g, ''))), '#/settings', 'Siparişler bu numaraya WhatsApp ile gelir'],
                 ['En az 1 yayında ürün', act.length > 0, '#/products', 'Ürün ekleyin ve "yayında" yapın'],
                 ['Ürün görselleri', S.products.length > 0 && S.products.every(function (p) { return p.images.length; }), '#/products', 'Görseli olmayan ürünler var'],
-                ['İletişim bilgileri (telefon, e-posta, adres)', !!(st.phone && st.email && st.address), '#/settings', 'İletişim sayfasında görünür'],
+                ['İletişim bilgileri (telefon, e-posta, adres)', !!(st.phone && st.email && st.address), '#/settings', 'İletişim sayfasında ve kargo etiketinde görünür'],
                 ['Instagram bağlantısı', !!(st.instagram && st.instagram !== '#'), '#/settings', 'Alt bilgide görünür'],
                 ['Kargo ve ödeme bilgileri', !!(st.payMethods && st.payMethods.length), '#/settings', 'Sipariş formunda görünür'],
                 ['Ana sayfa banner görseli', !!S.cms.heroImage, '#/pages', 'Ana sayfanın ilk görseli'],
                 ['Yedek alındı (son 7 gün)', bkDays() !== null && bkDays() <= 7, '#/settings', 'Veriler bu tarayıcıda saklanır; düzenli yedek alın'],
                 ['Her ürüne kategori', S.products.every(function (p) { return p.category; }), '#/products', 'Kategorisiz ürünler filtrede çıkmaz']
-            ], done = ck.filter(function (x) { return x[1]; }).length;
-            return '<div class="wrap"><div class="head"><h1>Genel Bakış</h1><span class="sp"></span><a class="btn" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><a class="btn pri" href="#/products/new">+ Ürün ekle</a></div>' +
-                '<div class="stats"><div class="stat"><span>Toplam ürün</span><b>' + S.products.length + '</b></div><div class="stat"><span>Yayında</span><b>' + act.length + '</b></div><div class="stat"><span>Taslak</span><b>' + (S.products.length - act.length) + '</b></div><div class="stat"><span>Stoğu azalan</span><b>' + low.length + '</b></div><div class="stat"><span>Şablon</span><b>' + S.previewTypes.length + '</b></div><div class="stat"><span>Sayfa</span><b>' + (S.pages.length + 4) + '</b></div></div>' +
-                '<div class="cols"><div><div class="card"><h2>Yayına hazırlık <span class="sp"></span><span class="tag">' + done + ' / ' + ck.length + '</span></h2><div class="prog"><i style="width:' + Math.round(done / ck.length * 100) + '%"></i></div>' + ck.map(function (x) { return '<a class="ckrow ' + (x[1] ? 'ok' : '') + '" href="' + x[2] + '"><span class="ckb">' + (x[1] ? '✓' : '') + '</span><span><b>' + x[0] + '</b><small>' + x[3] + '</small></span></a>'; }).join('') + '</div>' +
-                '<div class="card"><h2>Stoğu azalan ürünler</h2>' + (low.length ? '<table class="t"><tbody>' + low.slice(0, 8).map(function (p) { return '<tr class="row" data-go="#/products/' + esc(p.id) + '"><td><div class="nm">' + thumb(p) + esc(p.name) + '</div></td><td>' + stockHtml(p.stock) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty">Tüm ürünlerin stoğu yeterli.</div>') + '</div></div>' +
-                '<div><div class="card"><h2>Neyi düzenlemek istiyorsunuz?</h2><div class="tiles">' + [['#/products', 'Ürünler', 'Ekle, filtrele, toplu işlem'], ['#/editor', 'Sayfa görünümü', 'Sürükle-bırak, tema 1/2'], ['#/pages', 'Sayfalar', 'Yeni sayfa oluştur'], ['#/previews', 'Önizleme şablonları', 'Kendi tasarımını çiz'], ['#/discounts', 'İndirim / kupon', 'Kampanyalar'], ['#/trendyol', 'Trendyol', 'Ürün ve yorum aktar'], ['#/menu', 'Menü', 'Üst ve alt menüler'], ['#/settings', 'Ayarlar', 'İletişim, kargo, ödeme']].map(function (x) { return '<a class="tile" href="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></a>'; }).join('') + '</div></div>' +
-                '<div class="note">Önizleme panelidir: değişiklikler bu tarayıcıda saklanır ve mağazada hemen görünür. <b>Ctrl+K</b> ile her yerde hızlı arama yapabilirsiniz.</div></div></div></div>';
+            ], done = ck.filter(function (x) { return x[1]; }).length, O = (ORD || []).filter(function (o) { return o.status !== 'cancel'; });
+            var cnt = function (f) { return (ORD || []).filter(f).length; };
+            var newO = cnt(function (o) { return o.status === 'new'; }), waitO = cnt(function (o) { return o.payStatus === 'wait' && o.status !== 'cancel'; }), prodQ = 0, toShip = cnt(function (o) { return o.status === 'prep'; });
+            (ORD || []).forEach(function (o) { if (o.status === 'new' || o.status === 'prep') { o.items.forEach(function (i) { if (!i.done) { prodQ += i.quantity; } }); } });
+            var tile = function (href, n, label, hot) { return '<a class="todo ' + (n && hot ? 'hot' : '') + '" href="' + href + '"><b>' + (ORD === null && href.indexOf('orders') + href.indexOf('production') > -2 ? '…' : n) + '</b><span>' + label + '</span></a>'; };
+            var days = [], now = Date.now(), dm = {}; for (var k = 6; k >= 0; k--) { var kk = dayKey(now - k * 86400000); days.push(kk); dm[kk] = 0; }
+            O.forEach(function (o) { var d = dayKey(o.at); if (d in dm) { dm[d] += +o.total || 0; } });
+            var mx = Math.max.apply(null, days.map(function (d) { return dm[d]; }).concat([1])), wk = days.reduce(function (t, d) { return t + dm[d]; }, 0);
+            var mo = new Date().getMonth(), moSum = O.filter(function (o) { return o.payStatus === 'paid' && new Date(o.at).getMonth() === mo; }).reduce(function (t, o) { return t + (+o.total || 0); }, 0);
+            var recent = (ORD || []).slice(0, 5), STL = { new: 'Yeni', prep: 'Hazırlanıyor', ship: 'Kargoda', done: 'Tamamlandı', cancel: 'İptal' };
+            var h = '<div class="wrap"><div class="head dashhead"><div><h1>' + (hr < 6 ? 'İyi geceler' : hr < 12 ? 'Günaydın' : hr < 18 ? 'İyi günler' : 'İyi akşamlar') + ' 👋</h1><p class="sub" style="margin:2px 0 0">' + new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + esc(st.logoTitle || '') + ' ' + esc(st.logoSub || '') + '</p></div><span class="sp"></span><a class="btn" href="' + B + '/" target="_blank">Mağazayı gör ↗</a><a class="btn" href="#/orders">+ Sipariş ekle</a><a class="btn pri" href="#/products/new">+ Ürün ekle</a></div>';
+            h += '<div class="todos">' + tile('#/orders', newO, 'Yeni sipariş', 1) + tile('#/orders', waitO, 'Ödeme bekleyen', 1) + tile('#/production', prodQ, 'Üretilecek adet', 1) + tile('#/orders', toShip, 'Kargoya hazırlanan', 0) + tile('#/products', out.length, 'Stoğu biten ürün', 1) + tile('#/products', low.length, 'Stoğu azalan ürün', 0) + '</div>';
+            h += '<div class="cols"><div><div class="card"><h2>Son 7 gün ciro <span class="sp"></span><a class="tag" href="#/reports" style="text-decoration:none">Raporlar →</a></h2><div class="dsum"><div><span>Bu hafta</span><b>' + money(wk) + ' TL</b></div><div><span>Bu ay tahsil edilen</span><b>' + money(moSum) + ' TL</b></div></div><div class="dbars">' + days.map(function (d) { return '<div title="' + d + ': ' + money(dm[d]) + ' TL"><i style="height:' + Math.max(3, dm[d] / mx * 100) + '%"></i><small>' + d.slice(8) + '</small></div>'; }).join('') + '</div></div>' +
+                '<div class="card"><h2>Son siparişler <span class="sp"></span><a class="tag" href="#/orders" style="text-decoration:none">Tümü →</a></h2>' + (recent.length ? recent.map(function (o) { return '<a class="drow" href="#/orders"><div><b>' + esc(o.id) + '</b><small>' + esc(o.cust.name || '—') + ' · ' + ordDate(o.at) + '</small></div><b>' + money(o.total) + ' TL</b><span class="chipst ' + (o.payStatus === 'paid' ? 'on' : 'plan') + '">' + (o.payStatus === 'paid' ? 'Ödendi' : 'Bekliyor') + '</span><span class="tag">' + STL[o.status] + '</span></a>'; }).join('') : '<div class="empty">' + (ORD === null ? 'Yükleniyor…' : 'Henüz sipariş yok. Müşterinin WhatsApp mesajını Siparişler sayfasından ekleyin.') + '</div>') + '</div></div>' +
+                '<div><div class="card"><h2>Stok uyarıları</h2>' + (out.length + low.length ? '<table class="t"><tbody>' + out.concat(low).slice(0, 6).map(function (p) { return '<tr class="row" data-go="#/products/' + esc(p.id) + '"><td><div class="nm">' + thumb(p) + esc(p.name) + '</div></td><td>' + stockHtml(p.stock) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty">Stok durumu iyi 👍</div>') + (drafts ? '<p class="hint" style="margin:10px 0 0"><a href="#/products">' + drafts + ' taslak ürün</a> yayını bekliyor.</p>' : '') + '</div>' +
+                '<div class="card"><h2>Hızlı erişim</h2><div class="quick">' + [['#/products', 'Ürünler'], ['#/discounts', 'İndirimler'], ['#/pages', 'Sayfalar'], ['#/editor', 'Görsel düzenleyici'], ['#/optsets', 'Şablonlar'], ['#/reports', 'Raporlar']].map(function (x) { return '<a class="btn" href="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div></div></div></div>';
+            h += '<details class="card ckcard"' + (done < ck.length - 2 ? ' open' : '') + '><summary><b>Yayına hazırlık</b> <span class="tag">' + done + ' / ' + ck.length + '</span><div class="prog" style="flex:1;margin:0 0 0 12px"><i style="width:' + Math.round(done / ck.length * 100) + '%"></i></div></summary>' + ck.map(function (x) { return '<a class="ckrow ' + (x[1] ? 'ok' : '') + '" href="' + x[2] + '"><i>' + (x[1] ? '✓' : '') + '</i><div><b>' + esc(x[0]) + '</b><small>' + esc(x[3]) + '</small></div></a>'; }).join('') + '</details>';
+            return h + '<div class="note">Önizleme panelidir: değişiklikler bu tarayıcıda saklanır ve mağazada hemen görünür. <b>Ctrl+K</b> ile her yerde hızlı arama yapabilirsiniz.</div></div>';
         },
         products: function () {
             var cats = '<option value="">Tüm kategoriler</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '"' + (q.cat === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
@@ -190,6 +203,8 @@
                 fld('Öne çıkan ikonlar', 'cur.highlights', { type: 'area', lines: 1, rows: 4, hint: 'Her satır: <b>ikon|Yazı</b> — örn. <b>shield|Paslanmaz Çelik</b>. İkonlar: gem, shield, drop, gift, truck, leaf, image, tag' }) +
                 fld('"Özellikler" sekmesi', 'cur.tabFeatures', { type: 'area', lines: 1, rows: 3, hint: 'Boş bırakılırsa sekme gizlenir.' }) + '<div class="grid2">' + fld('"Kargo & Teslimat" sekmesi', 'cur.tabShipping', { type: 'area', lines: 1, rows: 3 }) + fld('"İade & Değişim" sekmesi', 'cur.tabReturn', { type: 'area', lines: 1, rows: 3 }) + '</div>' + fld('Stok notu', 'cur.stockNote', { ph: 'Aynı gün kargoya verilir.' }) + '<div style="margin-top:10px"><button class="btn sm" data-a="cssave">Bu içeriği şablon olarak kaydet</button></div>') + '</div>';
             var rel = (p.related || []).map(function (id) { return S.products.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+            if (!p.gift) { p.gift = { on: false, fee: S.settings.giftFee || 0, note: true }; }
+            h += '<div class="card"><h2>Hediye paketi ve notu</h2><label class="chk"><input type="checkbox" data-b="cur.gift.on" data-bool="1"' + (p.gift.on ? ' checked' : '') + '> Bu üründe hediye paketi seçeneği sunulsun</label><div class="grid2">' + fld('Paket ücreti (TL)', 'cur.gift.fee', { type: 'number', num: 1, min: 0, hint: '0 = ücretsiz. Sepet toplamına eklenir.' }) + '<label class="chk" style="align-self:end"><input type="checkbox" data-b="cur.gift.note" data-bool="1"' + (p.gift.note !== false ? ' checked' : '') + '> Hediye notu yazılabilsin</label></div></div>';
             h += '<div class="card"><h2>Çapraz satış: "Bununla iyi gider"</h2><p class="sub">Bu ürünün sayfasında, "Benzer ürünler"in üstünde gösterilir (en fazla 4).</p>' + (rel.length ? '<div class="relchips">' + rel.map(function (x) { return '<span class="chipb on">' + esc(x.name) + ' <button class="x" data-a="reldel" data-id="' + esc(x.id) + '" aria-label="Kaldır">×</button></span>'; }).join('') + '</div>' : '') +
                 '<div class="osrow"><select id="rel-pick"><option value="">Ürün seçin…</option>' + S.products.filter(function (x) { return x.id !== p.id && (p.related || []).indexOf(x.id) < 0; }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select><button class="btn sm pri" data-a="reladd">Ekle</button></div></div>';
             h += '<div class="card"><h2>Arama motoru (SEO) ve paylaşım</h2><p class="sub">Boş bırakırsanız ürün adı ve ilk görsel kullanılır.</p>' + fld('Sayfa başlığı', 'cur.seo.title', { ph: p.name + ' | SteelArt Kuyumculuk', hint: 'Google\'da ve tarayıcı sekmesinde görünür. En fazla ~60 karakter.' }) + fld('Açıklama', 'cur.seo.desc', { type: 'area', rows: 2, hint: 'Google sonuçlarındaki kısa metin. ~155 karakter.' }) + imgField('Paylaşım görseli (isteğe bağlı)', 'cur.seo.image', 'WhatsApp / Instagram bağlantı önizlemesinde görünür.') + '</div>';
@@ -245,6 +260,8 @@
         discounts: function () { return discPage(); },
         optsets: function () { return osPage(); },
         orders: function () { return ordPage(); },
+        reports: function () { return repPage(); },
+        production: function () { return prodPage(); },
         previews: function () { return DZ.id && tplById(DZ.id) ? pvEditor(tplById(DZ.id)) : pvList(); },
         integration: function () {
             return '<div class="wrap narrow"><div class="head"><h1>Entegrasyon (API)</h1></div>' +
@@ -279,7 +296,7 @@
                 '<div class="card"><h2>İletişim bilgileri</h2><p class="sub">İletişim sayfasında ve sipariş sürecinde görünür.</p><div class="grid2">' + fld('Telefon (görünen)', 'S.settings.phone', { ph: '0553 546 81 33' }) + fld('E-posta', 'S.settings.email') + '</div>' + fld('Adres', 'S.settings.address', { type: 'area', rows: 2 }) + fld('Yanıt saatleri', 'S.settings.hours') + '</div>' +
                 '<div class="card"><h2>Sipariş ve kargo</h2><p class="sub">Müşteri WhatsApp ile sipariş verirken bu ayarlar kullanılır.</p><div class="grid2">' + fld('Sipariş no öneki', 'S.settings.orderPrefix', { ph: 'SA', hint: 'Örn. SA-261212-4821' }) + fld('Kargo ücreti (TL)', 'S.settings.shipFee', { type: 'number', num: 1, min: 0, hint: '0 = ücretsiz kargo' }) + '</div>' + fld('Ücretsiz kargo limiti (TL)', 'S.settings.freeOver', { type: 'number', num: 1, min: 0, hint: 'Sepet bu tutara ulaşınca kargo ücretsiz olur. 0 = limit yok.' }) +
                 fld('Ödeme yöntemleri', 'S.settings.payMethods', { type: 'area', rows: 3, lines: 1, hint: 'Her satıra bir yöntem. Müşteri sipariş formunda seçer.' }) + fld('Ödeme bilgilendirme metni', 'S.settings.payNote', { type: 'area', rows: 2 }) + fld('Sipariş özeti notu', 'S.settings.orderNote', { type: 'area', rows: 2, hint: 'Sepet özetinin altında görünür.' }) + fld('WhatsApp mesajı — açılış satırı (isteğe bağlı)', 'S.settings.orderGreeting', { ph: 'Merhaba, web sitenizden sipariş vermek istiyorum.' }) + fld('WhatsApp mesajı — kapanış satırı', 'S.settings.orderClosing') + '</div>' +
-                '<div class="card"><h2>Satış ayarları</h2><div class="grid2">' + '<label class="chk"><input type="checkbox" data-b="S.settings.cartReminder" data-bool="1"' + (S.settings.cartReminder === false ? '' : ' checked') + '> Sepeti dolu bırakıp dönen müşteriye "Sepetinizde ürün sizi bekliyor" hatırlatması göster</label>' + fld('"Son N adet" uyarı eşiği', 'S.settings.lowStock', { type: 'number', num: 1, min: 0, hint: 'Stok bu sayıya veya altına inince ürün sayfasında "Son N adet!" görünür. 0 = kapalı.' }) + '</div></div>' +
+                '<div class="card"><h2>Satış ayarları</h2><div class="grid2">' + '<label class="chk"><input type="checkbox" data-b="S.settings.cartReminder" data-bool="1"' + (S.settings.cartReminder === false ? '' : ' checked') + '> Sepeti dolu bırakıp dönen müşteriye "Sepetinizde ürün sizi bekliyor" hatırlatması göster</label>' + fld('Hediye paketi varsayılan ücreti (TL)', 'S.settings.giftFee', { type: 'number', num: 1, min: 0, hint: 'Yeni ürünlerde başlangıç değeri. Her üründe ayrıca değiştirilebilir.' }) + fld('Hediye notu en fazla karakter', 'S.settings.giftNoteMax', { type: 'number', num: 1, min: 20, ph: '200' }) + '<label class="chk"><input type="checkbox" data-b="S.settings.orderLookup" data-bool="1"' + (S.settings.orderLookup ? ' checked' : '') + '> Sipariş sorgulama sayfasını aç (/siparis-sorgula/)</label>' + fld('Sipariş sorgulama adresi (sunucu API)', 'S.settings.orderApi', { ph: 'https://…/api/order-status', hint: 'Sunucu hazır olunca yazın. Boşsa yalnızca bu tarayıcıdaki siparişler sorgulanır (deneme).' }) + fld('"Son N adet" uyarı eşiği', 'S.settings.lowStock', { type: 'number', num: 1, min: 0, hint: 'Stok bu sayıya veya altına inince ürün sayfasında "Son N adet!" görünür. 0 = kapalı.' }) + '</div></div>' +
                 '<div class="card"><h2>Yedekleme</h2><p class="sub">Önizleme verileri bu tarayıcıda saklanır. Başka bir cihaza taşımak veya yedek almak için dışa aktarın. <b>' + (bkDays() === null ? 'Henüz yedek almadınız.' : bkDays() === 0 ? 'Son yedek: bugün.' : 'Son yedek: ' + bkDays() + ' gün önce.') + '</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="export">Yedeği indir</button><label class="btn" style="cursor:pointer">Yedekten yükle<input type="file" accept=".json" hidden data-a="import"></label><button class="btn dng" data-a="reset">Varsayılana sıfırla</button></div></div></div>';
         }
     };
@@ -303,7 +320,7 @@
         var list = prodFiltered(), ids = {}; S.products.forEach(function (p) { ids[p.id] = 1; }); Object.keys(q.sel).forEach(function (k) { if (!ids[k]) { delete q.sel[k]; } });
         var nsel = Object.keys(q.sel).length, vis = list.filter(function (p) { return q.sel[p.id]; }).length;
         var filt = q.s || q.st || q.cat || q.src;
-        var bar = nsel ? '<div class="bulk"><b>' + nsel + ' ürün seçili</b><button class="btn sm" data-a="bpub">Yayına al</button><button class="btn sm" data-a="bdraft">Taslağa al</button><button class="btn sm" data-a="bpanel" data-k="p">Fiyat…</button><button class="btn sm" data-a="bpanel" data-k="s">Stok…</button><button class="btn sm" data-a="bdupl">Çoğalt</button><select id="bset">' + bsetOpts() + '</select><select id="bcat"><option value="">Kategori değiştir…</option><option value="__none">Kategorisiz</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><button class="btn sm dng" data-a="bdel">Sil</button><span class="sp"></span><button class="btn sm" data-a="bclear">Seçimi kaldır</button></div>' + (BP ? bulkPanel() : '') : '';
+        var bar = nsel ? '<div class="bulk"><b>' + nsel + ' ürün seçili</b><button class="btn sm" data-a="bpub">Yayına al</button><button class="btn sm" data-a="bdraft">Taslağa al</button><button class="btn sm" data-a="bpanel" data-k="p">Fiyat…</button><button class="btn sm" data-a="bpanel" data-k="s">Stok…</button><button class="btn sm" data-a="bpanel" data-k="g">Hediye paketi…</button><button class="btn sm" data-a="bdupl">Çoğalt</button><select id="bset">' + bsetOpts() + '</select><select id="bcat"><option value="">Kategori değiştir…</option><option value="__none">Kategorisiz</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><button class="btn sm dng" data-a="bdel">Sil</button><span class="sp"></span><button class="btn sm" data-a="bclear">Seçimi kaldır</button></div>' + (BP ? bulkPanel() : '') : '';
         var info = '<div class="plinfo">' + list.length + ' ürün' + (filt ? ' (toplam ' + S.products.length + ')' : '') + (filt ? ' <button class="btn sm" data-a="pclear">Filtreleri temizle</button>' : '') + '</div>';
         if (!list.length) { return info + '<div class="empty">Ürün bulunamadı.</div>'; }
         return info + bar + '<table class="t"><thead><tr><th style="width:34px"><input type="checkbox" data-a="psall"' + (vis === list.length && vis ? ' checked' : '') + ' aria-label="Tümünü seç"></th><th>Ürün</th><th>Durum</th><th style="text-align:right">Fiyat</th><th>Stok</th><th class="hm">Kategori</th></tr></thead><tbody>' + list.map(function (p) {
@@ -364,22 +381,22 @@
     function OROOT(el) { return el.dataset.os !== undefined ? 'S.optSets.' + el.dataset.os + '.options' : (el.dataset.tp !== undefined ? 'S.previewTypes.' + el.dataset.tp + '.opts' : 'cur.options'); }
 
     /* ---------- Çizim ---------- */
-    var NAV = [['#/', 'Genel bakış', 'home'], ['#/orders', 'Siparişler', 'menu', 'SATIŞ'], ['#/products', 'Ürünler', 'tag'], ['#/cats', 'Kategoriler', 'grid'], ['#/optsets', 'Ürün şablonları', 'layout'], ['#/discounts', 'İndirimler ve kuponlar', 'tag'], ['#/reviews', 'Yorumlar', 'menu'], ['#/trendyol', 'Trendyol aktarımı', 'grid'], ['#/editor', 'Görsel düzenleyici', 'layout', 'MAĞAZA TASARIMI'], ['#/pages', 'Sayfalar', 'grid'], ['#/previews', 'Önizleme şablonları', 'layout'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog', 'AYARLAR'], ['#/integration', 'Entegrasyon (API)', 'cog']];
+    var NAV = [['#/', 'Genel bakış', 'home'], ['#/orders', 'Siparişler', 'menu', 'SATIŞ'], ['#/production', 'Üretim listesi', 'grid'], ['#/reports', 'Raporlar', 'grid'], ['#/products', 'Ürünler', 'tag', 'KATALOG'], ['#/cats', 'Kategoriler', 'grid'], ['#/optsets', 'Şablonlar', 'layout'], ['#/discounts', 'İndirimler ve kuponlar', 'tag'], ['#/reviews', 'Yorumlar', 'menu'], ['#/pages', 'Sayfalar', 'grid', 'MAĞAZA'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog', 'AYARLAR'], ['#/trendyol', 'Trendyol aktarımı', 'grid', '', 'sub'], ['#/integration', 'Entegrasyon (API)', 'cog', '', 'sub']];
     function shell() {
         $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
-            '<nav class="side" id="side">' + '<button class="qsearch" data-a="cmdk">' + ic('search') + 'Ara…<kbd>Ctrl K</kbd></button>' + NAV.map(function (n) { return (n[3] ? '<div class="navg">' + n[3] + '</div>' : '') + '<a href="' + n[0] + '" data-nav="' + n[0] + '">' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
+            '<nav class="side" id="side">' + '<button class="qsearch" data-a="cmdk">' + ic('search') + 'Ara…<kbd>Ctrl K</kbd></button>' + NAV.map(function (n) { return (n[3] ? '<div class="navg">' + n[3] + '</div>' : '') + '<a href="' + n[0] + '" data-nav="' + n[0] + '"' + (n[4] ? ' class="sub"' : '') + '>' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
             '<div class="savebar" id="savebar"><b>Kaydedilmemiş değişiklikler</b><button class="btn" data-a="discard">Vazgeç</button><button class="btn pri" data-a="save">Kaydet</button></div><main id="main"></main>';
     }
     function route() {
         var h = location.hash || '#/', m;
-        $$('[data-nav]').forEach(function (a) { var t = a.dataset.nav; a.classList.toggle('on', t === '#/' ? h === '#/' || h === '#' : h.indexOf(t) === 0); });
+        $$('[data-nav]').forEach(function (a) { var t = a.dataset.nav; a.classList.toggle('on', t === '#/' ? h === '#/' || h === '#' : (h.indexOf(t) === 0 || (t === '#/optsets' && h.indexOf('#/previews') === 0))); });
         $('#side').classList.remove('open');
         var view = 'dash';
         cur = null; curNew = false;
         if (h === '#/products/new') { view = 'product'; curNew = true; cur = blank(); }
         else if ((m = h.match(/^#\/products\/(.+)$/))) { cur = S.products.filter(function (p) { return p.id === decodeURIComponent(m[1]); })[0]; view = cur ? 'product' : 'products'; }
         else if (h.indexOf('#/products') === 0) { view = 'products'; }
-        else if (h.indexOf('#/orders') === 0) { view = 'orders'; }
+        else if (h.indexOf('#/orders') === 0) { view = 'orders'; } else if (h.indexOf('#/reports') === 0) { view = 'reports'; } else if (h.indexOf('#/production') === 0) { view = 'production'; }
         else if (h.indexOf('#/cats') === 0) { view = 'cats'; } else if (h.indexOf('#/pages') === 0) { view = 'pages'; if (PGKEEP) { PGKEEP = false; } else { PG = -1; tab = 'all'; } }
         else if (h.indexOf('#/optsets') === 0) { view = 'optsets'; if (curView !== 'optsets') { OSEL = ''; } }
         else if (h.indexOf('#/previews') === 0) { view = 'previews'; DZ.id = (h.match(/^#\/previews\/(.+)$/) || [])[1] || ''; DZ.id = decodeURIComponent(DZ.id); DZ.l = 0; } else if (h.indexOf('#/integration') === 0) { view = 'integration'; } else if (h.indexOf('#/trendyol') === 0) { view = 'trendyol'; } else if (h.indexOf('#/reviews') === 0) { view = 'reviews'; } else if (h.indexOf('#/editor') === 0) { view = 'editor'; } else if (h.indexOf('#/discounts') === 0) { view = 'discounts'; } else if (h.indexOf('#/menu') === 0) { view = 'menu'; } else if (h.indexOf('#/settings') === 0) { view = 'settings'; }
@@ -411,7 +428,7 @@
     }
 
     /* ---------- Siparişler ---------- */
-    var ORD = null, OF = { st: 'all', s: '' }, OOPENID = '', OADD = false;
+    var OSL = {}, ORD = null, OF = { st: 'all', s: '' }, OOPENID = '', OADD = false;
     var OST_L = { new: 'Yeni', prep: 'Hazırlanıyor', ship: 'Kargoda', done: 'Tamamlandı', cancel: 'İptal' };
     function ordGet() { return idb().then(function (d) { return new Promise(function (ok) { var g = d.transaction('state').objectStore('state').get('orders'); g.onsuccess = function () { ok(g.result || []); }; g.onerror = function () { ok([]); }; }); }).catch(function () { return []; }); }
     function ordPut() { return idb().then(function (d) { return new Promise(function (ok) { var t = d.transaction('state', 'readwrite'); t.objectStore('state').put(ORD, 'orders'); t.oncomplete = ok; t.onerror = ok; }); }); }
@@ -425,7 +442,7 @@
         if (k === 'ship') { return 'Merhaba ' + n + ', ' + no + ' numaralı siparişiniz kargoya verildi.' + (o.cargo && o.cargo.code ? ' Kargo: ' + (o.cargo.firm || '') + ' — takip no: ' + o.cargo.code : '') + ' İyi günlerde kullanın!'; }
         return '';
     }
-    function ordLoad() { if (ORD === null) { ORD = []; ordGet().then(function (a) { ORD = a; if (curView === 'orders') { renderMain(); } }); } }
+    function ordLoad() { if (ORD === null) { ORD = []; ordGet().then(function (a) { ORD = a; if (['orders', 'dash', 'reports', 'production'].indexOf(curView) > -1) { renderMain(); } }); } }
     function pMoney(t) { t = String(t || '').replace(/[^\d.,]/g, ''); if (!t) { return 0; } if (t.indexOf(',') > -1) { t = t.replace(/\./g, '').replace(',', '.'); } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) { t = t.replace(/\./g, ''); } return parseFloat(t) || 0; }
     function parseOrder(txt) {
         var L = String(txt).replace(/\r/g, '').split('\n').map(function (x) { return x.replace(/\*/g, '').replace(/\s+$/, ''); }), o = { id: '', at: Date.now(), src: 'whatsapp', cust: { name: '', phone: '', email: '', city: '', district: '', hood: '', zip: '', address: '', note: '' }, items: [], sub: 0, lines: [], ship: 0, total: 0, pay: '', payStatus: 'wait', status: 'new', msg: txt }, m, cur2 = null, sec = '';
@@ -471,7 +488,7 @@
             return true;
         });
         var T = [['all', 'Tümü', all.length], ['new', 'Yeni', cnt(function (o) { return o.status === 'new'; })], ['wait', 'Ödeme bekliyor', cnt(function (o) { return o.payStatus === 'wait' && o.status !== 'cancel'; })], ['prep', 'Hazırlanıyor', cnt(function (o) { return o.status === 'prep'; })], ['ship', 'Kargoda', cnt(function (o) { return o.status === 'ship'; })], ['done', 'Tamamlandı', cnt(function (o) { return o.status === 'done'; })], ['cancel', 'İptal', cnt(function (o) { return o.status === 'cancel'; })]];
-        var h = '<div class="wrap"><div class="head"><h1>Siparişler</h1><span class="sp"></span><button class="btn" data-a="ordcsv">Excel (CSV)</button><button class="btn" data-a="ordmanual">+ Elle ekle</button><button class="btn pri" data-a="ordaddtog">+ Mesajdan ekle</button></div>';
+        var h = '<div class="wrap"><div class="head"><h1>Siparişler</h1><span class="sp"></span><button class="btn" data-a="ordlabels">Etiket yazdır' + (Object.keys(OSL).filter(function (k) { return OSL[k]; }).length ? ' (' + Object.keys(OSL).filter(function (k) { return OSL[k]; }).length + ')' : '') + '</button><button class="btn" data-a="ordcsv">Excel (CSV)</button><button class="btn" data-a="ordmanual">+ Elle ekle</button><button class="btn pri" data-a="ordaddtog">+ Mesajdan ekle</button></div>';
         h += '<div class="stats"><div class="stat"><span>Yeni sipariş</span><b>' + T[1][2] + '</b></div><div class="stat"><span>Ödeme bekleyen</span><b>' + T[2][2] + '</b></div><div class="stat"><span>Kargoda</span><b>' + T[4][2] + '</b></div><div class="stat"><span>Tahsil edilen</span><b>' + money(paid) + ' TL</b></div></div>';
         h += '<div class="card pgtip"><span><b>Siparişler nasıl gelir?</b> Müşteri siteden sipariş verip WhatsApp mesajını gönderir. Mesajı kopyalayıp <b>"+ Mesajdan ekle"</b> ile yapıştırın; müşteri, adres, ürünler ve kişiselleştirme otomatik ayrışır. Bu tarayıcıdan verilen (deneme) siparişler kendiliğinden düşer. Gerçek sunucuya geçince tüm siparişler otomatik gelecek.</span></div>';
         if (OADD) { h += '<div class="card"><h2>WhatsApp sipariş mesajını yapıştırın</h2><textarea id="ord-paste" rows="9" placeholder="*YENİ SİPARİŞ — SA-261219-1234* …"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="ordparse">Siparişi oluştur</button><button class="btn" data-a="ordaddtog">Vazgeç</button></div></div>'; }
@@ -481,7 +498,7 @@
         if (!list.length) { h += '<div class="card"><div class="empty">' + (all.length ? 'Bu filtrede sipariş yok.' : 'Henüz sipariş yok. Müşteri siparişi WhatsApp\'tan gönderince "+ Mesajdan ekle" ile buraya alın.') + '</div></div>'; }
         list.forEach(function (o) {
             var i = all.indexOf(o), op = OOPENID === o.id, wl = waLink(o), qn = o.items.reduce(function (t, x) { return t + x.quantity; }, 0);
-            h += '<div class="card ord' + (op ? ' open' : '') + '"><div class="ordh"><div class="ordn"><b>' + esc(o.id) + '</b><small>' + ordDate(o.at) + (o.src === 'site' ? ' · Site' : o.src === 'whatsapp' ? ' · WhatsApp' : ' · Elle') + '</small></div><div class="ordc"><b>' + esc(o.cust.name || '—') + '</b><small>' + esc([o.cust.district, o.cust.city].filter(Boolean).join(' / ') || o.cust.phone || '') + '</small></div><div class="ordi"><small>' + qn + ' ürün</small><span>' + esc((o.items[0] && o.items[0].name) || '') + (o.items.length > 1 ? ' +' + (o.items.length - 1) : '') + '</span></div><div class="ordt"><b>' + money(o.total) + ' TL</b><small>' + esc(o.pay || '') + '</small></div>' +
+            h += '<div class="card ord' + (op ? ' open' : '') + '"><div class="ordh"><div class="ordn"><label class="ordsel"><input type="checkbox" data-osel="' + esc(o.id) + '"' + (OSL[o.id] ? ' checked' : '') + '><b>' + esc(o.id) + '</b></label><small>' + ordDate(o.at) + (o.src === 'site' ? ' · Site' : o.src === 'whatsapp' ? ' · WhatsApp' : ' · Elle') + '</small></div><div class="ordc"><b>' + esc(o.cust.name || '—') + '</b><small>' + esc([o.cust.district, o.cust.city].filter(Boolean).join(' / ') || o.cust.phone || '') + '</small></div><div class="ordi"><small>' + qn + ' ürün</small><span>' + esc((o.items[0] && o.items[0].name) || '') + (o.items.length > 1 ? ' +' + (o.items.length - 1) : '') + '</span></div><div class="ordt"><b>' + money(o.total) + ' TL</b><small>' + esc(o.pay || '') + '</small></div>' +
                 '<button class="chipst ' + (o.payStatus === 'paid' ? 'on' : 'plan') + ' ordpay" data-a="ordpay" data-i="' + i + '" title="Tıklayarak değiştir">' + (o.payStatus === 'paid' ? '✓ Ödeme alındı' : '⏳ Ödeme bekleniyor') + '</button>' +
                 '<select class="ordst" data-ord="' + i + ':status">' + Object.keys(OST_L).map(function (k) { return '<option value="' + k + '"' + (o.status === k ? ' selected' : '') + '>' + OST_L[k] + '</option>'; }).join('') + '</select>' +
                 (wl ? '<a class="btn sm wa" href="' + wl + '" target="_blank" rel="noopener">WhatsApp\'ta gör</a>' : '<span class="btn sm" style="opacity:.5">Telefon yok</span>') + '<button class="btn sm' + (op ? ' pri' : '') + '" data-a="ordopen" data-id="' + esc(o.id) + '">' + (op ? 'Kapat' : 'Detay') + '</button></div>';
@@ -493,7 +510,7 @@
                     '<div class="ordsum"><div><span>Ara toplam</span><b>' + money(o.sub) + ' TL</b></div>' + (o.lines || []).map(function (l) { return '<div><span>' + esc(l.label) + '</span><b>−' + money(l.amount) + ' TL</b></div>'; }).join('') + '<div><span>Kargo</span><b>' + (o.ship ? money(o.ship) + ' TL' : 'Ücretsiz') + '</b></div><div class="tot"><span>Genel toplam</span><b>' + money(o.total) + ' TL</b></div></div>' +
                     (o.cust.note ? '<p class="note">Müşteri notu: ' + esc(o.cust.note) + '</p>' : '') + '<label class="f"><span>Sizin notunuz (müşteri görmez)</span><textarea rows="2" data-ord="' + i + ':adminNote" placeholder="Örn. dekont geldi, gravür onaylandı…">' + esc(o.adminNote || '') + '</textarea></label>' +
                     (wl ? '<h3>Hızlı WhatsApp mesajı</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" target="_blank" href="' + waLink(o, ordTpl(o, 'ok')) + '">Sipariş alındı</a><a class="btn sm" target="_blank" href="' + waLink(o, ordTpl(o, 'pay')) + '">Ödeme hatırlat</a><a class="btn sm" target="_blank" href="' + waLink(o, ordTpl(o, 'ship')) + '">Kargo bilgisi</a></div>' : '') + '</div></div>' +
-                    '<div style="display:flex;gap:8px;margin-top:12px"><span class="sp"></span>' + (o.msg ? '<button class="btn sm" data-a="ordmsg" data-i="' + i + '">Orijinal mesajı kopyala</button>' : '') + '<button class="btn sm dng" data-a="orddel" data-i="' + i + '">Siparişi sil</button></div></div>';
+                    '<div style="display:flex;gap:8px;margin-top:12px"><span class="sp"></span>' + '<button class="btn sm" data-a="ordlabel" data-i="' + i + '">Kargo etiketi yazdır</button>' + (o.msg ? '<button class="btn sm" data-a="ordmsg" data-i="' + i + '">Orijinal mesajı kopyala</button>' : '') + '<button class="btn sm dng" data-a="orddel" data-i="' + i + '">Siparişi sil</button></div></div>';
             }
             h += '</div>';
         });
@@ -522,12 +539,91 @@
         if (a === 'orddel') { if (!confirm('Sipariş kalıcı olarak silinsin mi?')) { return true; } ORD.splice(i, 1); OOPENID = ''; ordPut(); renderMain(); return true; }
         if (a === 'ordcopy') { var c = ORD[i].cust, tx = [c.name, c.phone, c.address, (c.hood ? c.hood + ' Mah. ' : '') + c.district + ' / ' + c.city + (c.zip ? ' ' + c.zip : '')].filter(Boolean).join('\n'); try { navigator.clipboard.writeText(tx); } catch (x) { } toast('Adres kopyalandı.'); return true; }
         if (a === 'ordmsg') { try { navigator.clipboard.writeText(ORD[i].msg); } catch (x) { } toast('Mesaj kopyalandı.'); return true; }
+        if (a === 'ordlabel') { labelPrint([ORD[i]]); return true; }
+        if (a === 'ordlabels') { var sl = ORD.filter(function (o) { return OSL[o.id]; }); if (!sl.length) { toast('Önce listeden sipariş kutularını işaretleyin.'); return true; } labelPrint(sl); return true; }
+        if (a === 'prodprint') { prodPrint(); return true; }
         if (a === 'ordcsv') {
             var rows = [['Sipariş no', 'Tarih', 'Müşteri', 'Telefon', 'E-posta', 'İl', 'İlçe', 'Adres', 'Ürünler', 'Toplam (TL)', 'Ödeme yöntemi', 'Ödeme durumu', 'Sipariş durumu', 'Kargo', 'Takip no', 'Not']];
             ORD.forEach(function (o) { var c = o.cust; rows.push([o.id, ordDate(o.at), c.name, c.phone, c.email, c.city, c.district, (c.hood ? c.hood + ' Mah. ' : '') + c.address, o.items.map(function (x) { return x.quantity + 'x ' + x.name + ((x.customization || []).length ? ' [' + x.customization.map(function (z) { return z.label + ': ' + (z.type === 'file' ? 'fotoğraf' : z.value); }).join('; ') + ']' : ''); }).join(' | '), (+o.total || 0).toFixed(2).replace('.', ','), o.pay, o.payStatus === 'paid' ? 'Ödeme alındı' : 'Ödeme bekleniyor', OST_L[o.status], (o.cargo || {}).firm, (o.cargo || {}).code, o.adminNote || '']); });
             download('siparisler.csv', rows.map(function (r) { return r.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n')); return true;
         }
         return false;
+    }
+
+    /* ---------- Raporlar ---------- */
+    var RR = '30';
+    function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    function repPage() {
+        ordLoad();
+        var all = (ORD || []).filter(function (o) { return o.status !== 'cancel'; }), now = Date.now(), days = RR === 'all' ? 0 : +RR;
+        var os = days ? all.filter(function (o) { return o.at >= now - days * 86400000; }) : all;
+        var sum = function (a, f) { return a.reduce(function (t, o) { return t + (f ? f(o) : (+o.total || 0)); }, 0); };
+        var paid = os.filter(function (o) { return o.payStatus === 'paid'; }), wait = os.filter(function (o) { return o.payStatus !== 'paid'; });
+        var h = '<div class="wrap"><div class="head"><h1>Raporlar</h1><span class="sp"></span><select id="rep-r" style="width:auto">' + [['7', 'Son 7 gün'], ['30', 'Son 30 gün'], ['90', 'Son 90 gün'], ['all', 'Tüm zamanlar']].map(function (x) { return '<option value="' + x[0] + '"' + (RR === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>';
+        h += '<div class="stats"><div class="stat"><span>Tahsil edilen ciro</span><b>' + money(sum(paid)) + ' TL</b></div><div class="stat"><span>Tahsilat bekleyen</span><b>' + money(sum(wait)) + ' TL</b></div><div class="stat"><span>Sipariş</span><b>' + os.length + '</b></div><div class="stat"><span>Ortalama sepet</span><b>' + money(os.length ? sum(os) / os.length : 0) + ' TL</b></div></div>';
+        if (ORD === null) { return h + '<div class="empty">Yükleniyor…</div></div>'; }
+        if (!all.length) { return h + '<div class="card"><div class="empty">Henüz sipariş yok. Siparişler eklendikçe burada ciro, en çok satan ürünler ve şehir dağılımı görünür.</div></div></div>'; }
+        // günlük/aylık grafik
+        var m = {}, keys = [], monthly = days === 0 || days > 90;
+        if (!monthly) { for (var k = days - 1; k >= 0; k--) { var kk = dayKey(now - k * 86400000); keys.push(kk); m[kk] = [0, 0]; } }
+        os.forEach(function (o) { var d = dayKey(o.at), kk = monthly ? d.slice(0, 7) : d; if (!m[kk]) { m[kk] = [0, 0]; keys.push(kk); } m[kk][o.payStatus === 'paid' ? 0 : 1] += (+o.total || 0); });
+        if (monthly) { keys.sort(); }
+        var mx = Math.max.apply(null, keys.map(function (k) { return m[k][0] + m[k][1]; }).concat([1])), W = 760, H2 = 200, bw = W / Math.max(keys.length, 1);
+        var svg = '<svg viewBox="0 0 ' + W + ' ' + (H2 + 26) + '" class="repsvg" role="img" aria-label="Ciro grafiği">' + keys.map(function (k, i) { var a = m[k][0] / mx * H2, b = m[k][1] / mx * H2, x = i * bw + bw * .15, w = bw * .7; return '<g><title>' + k + ': ' + money(m[k][0] + m[k][1]) + ' TL</title><rect x="' + x + '" y="' + (H2 - a) + '" width="' + w + '" height="' + a + '" fill="#a8801a" rx="2"/><rect x="' + x + '" y="' + (H2 - a - b) + '" width="' + w + '" height="' + b + '" fill="#e8d9a8" rx="2"/>' + ((keys.length <= 12 || i % Math.ceil(keys.length / 10) === 0) ? '<text x="' + (x + w / 2) + '" y="' + (H2 + 16) + '" font-size="10" text-anchor="middle" fill="#777">' + (monthly ? k : k.slice(8) + '.' + k.slice(5, 7)) + '</text>' : '') + '</g>'; }).join('') + '</svg>';
+        h += '<div class="card"><h2>' + (monthly ? 'Aylık ciro' : 'Günlük ciro') + ' <span class="sp"></span><small class="leg"><i style="background:#a8801a"></i> Tahsil edilen <i style="background:#e8d9a8"></i> Bekleyen</small></h2>' + svg + '</div>';
+        // ürünler
+        var pr = {}, ci = {}, py = {};
+        os.forEach(function (o) { o.items.forEach(function (i) { var r = pr[i.name] = pr[i.name] || [0, 0]; r[0] += i.quantity; r[1] += i.quantity * i.price; }); var c = o.cust.city || 'Belirtilmemiş'; ci[c] = (ci[c] || 0) + 1; var y = o.pay || 'Belirtilmemiş'; py[y] = (py[y] || 0) + (+o.total || 0); });
+        var bar = function (rows, fmt) { var mxv = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1])); return rows.map(function (r) { return '<div class="rbar"><span>' + esc(r[0]) + '</span><div><i style="width:' + Math.max(3, r[1] / mxv * 100) + '%"></i></div><b>' + fmt(r) + '</b></div>'; }).join('') || '<div class="empty">Veri yok</div>'; };
+        var top = Object.keys(pr).map(function (k) { return [k, pr[k][1], pr[k][0]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
+        h += '<div class="cols"><div class="card"><h2>En çok satan ürünler</h2>' + bar(top, function (r) { return r[2] + ' adet · ' + money(r[1]) + ' TL'; }) + '</div><div><div class="card"><h2>Şehirlere göre sipariş</h2>' + bar(Object.keys(ci).map(function (k) { return [k, ci[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), function (r) { return r[1]; }) + '</div><div class="card"><h2>Ödeme yöntemi (ciro)</h2>' + bar(Object.keys(py).map(function (k) { return [k, py[k]]; }).sort(function (a, b) { return b[1] - a[1]; }), function (r) { return money(r[1]) + ' TL'; }) + '</div></div></div>';
+        return h + '</div>';
+    }
+    /* ---------- Üretim listesi ---------- */
+    var PF = 'open';
+    function prodPage() {
+        ordLoad();
+        var h = '<div class="wrap"><div class="head"><h1>Üretim listesi</h1><span class="sp"></span><select id="prod-f" style="width:auto"><option value="open"' + (PF === 'open' ? ' selected' : '') + '>Yeni + Hazırlanıyor</option><option value="new"' + (PF === 'new' ? ' selected' : '') + '>Sadece yeni</option><option value="all"' + (PF === 'all' ? ' selected' : '') + '>İptal hariç tümü</option></select><button class="btn" data-a="prodprint">Yazdır</button></div>';
+        h += '<div class="card pgtip"><span>Hazırlanması gereken ürünler, ürün bazında toplanır: kime, hangi yazı/renk/ölçüyle? Üretince kutuyu işaretleyin. Bir siparişin tüm ürünleri hazır olunca <b>"Hazır"</b> etiketi çıkar.</span></div>';
+        if (ORD === null) { return h + '<div class="empty">Yükleniyor…</div></div>'; }
+        var os = ORD.filter(function (o) { return PF === 'new' ? o.status === 'new' : PF === 'open' ? (o.status === 'new' || o.status === 'prep') : o.status !== 'cancel'; }), g = {}, order = [];
+        os.forEach(function (o) { o.items.forEach(function (it, k) { if (!g[it.name]) { g[it.name] = []; order.push(it.name); } g[it.name].push({ o: o, it: it, k: k }); }); });
+        if (!order.length) { return h + '<div class="card"><div class="empty">Üretilecek ürün yok.</div></div></div>'; }
+        var left = 0; order.forEach(function (n) { g[n].forEach(function (r) { if (!r.it.done) { left += r.it.quantity; } }); });
+        h += '<div class="stats"><div class="stat"><span>Üretilecek adet</span><b>' + left + '</b></div><div class="stat"><span>Ürün çeşidi</span><b>' + order.length + '</b></div><div class="stat"><span>Sipariş</span><b>' + os.length + '</b></div></div>';
+        order.forEach(function (n) {
+            var rows = g[n], q = rows.reduce(function (t, r) { return t + r.it.quantity; }, 0);
+            h += '<div class="card prodg"><h2>' + esc(n) + ' <span class="sp"></span><span class="tag">' + q + ' adet</span></h2>' + rows.map(function (r) {
+                var oi = ORD.indexOf(r.o), ready = r.o.items.every(function (x) { return x.done; });
+                return '<label class="prodr' + (r.it.done ? ' done' : '') + '"><input type="checkbox" data-pdone="' + oi + ':' + r.k + '"' + (r.it.done ? ' checked' : '') + '><div class="prodd"><b>' + r.it.quantity + ' ×</b> ' + ((r.it.customization || []).map(function (c) { return '<span class="chipb on">' + esc(c.label) + ': ' + (c.type === 'file' && /^(data:|https?:)/.test(c.value) ? 'fotoğraf' : esc(c.value)) + '</span>'; }).join('') || '<span class="hint">Kişiselleştirme yok</span>') + '</div><div class="prodo"><b>' + esc(r.o.id) + '</b><small>' + esc(r.o.cust.name || '') + '</small></div>' + (ready ? '<span class="chipst on">Hazır</span>' : '') + '</label>';
+            }).join('') + '</div>';
+        });
+        return h + '</div>';
+    }
+    function prodPrint() {
+        var os = ORD.filter(function (o) { return PF === 'new' ? o.status === 'new' : PF === 'open' ? (o.status === 'new' || o.status === 'prep') : o.status !== 'cancel'; }), g = {}, order = [];
+        os.forEach(function (o) { o.items.forEach(function (it) { if (it.done) { return; } if (!g[it.name]) { g[it.name] = []; order.push(it.name); } g[it.name].push({ o: o, it: it }); }); });
+        var b = order.map(function (n) { return '<h2>' + esc(n) + ' — ' + g[n].reduce(function (t, r) { return t + r.it.quantity; }, 0) + ' adet</h2><table>' + g[n].map(function (r) { return '<tr><td class="c">☐</td><td>' + r.it.quantity + ' ×</td><td>' + ((r.it.customization || []).map(function (c) { return esc(c.label) + ': <b>' + (c.type === 'file' ? 'fotoğraf' : esc(c.value)) + '</b>'; }).join('<br>') || '—') + '</td><td>' + esc(r.o.id) + '<br><small>' + esc(r.o.cust.name || '') + '</small></td></tr>'; }).join('') + '</table>'; }).join('');
+        printWin('Üretim listesi', '<h1>Üretim listesi <small>' + new Date().toLocaleDateString('tr-TR') + '</small></h1>' + (b || '<p>Üretilecek ürün yok.</p>'), 'body{font:14px Arial;padding:20px}h1{font-size:20px}h1 small{font-weight:400;color:#777}h2{font-size:15px;margin:18px 0 4px;border-bottom:2px solid #000}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ccc;padding:6px;vertical-align:top}td.c{width:24px;font-size:18px}small{color:#555}');
+    }
+    /* ---------- Kargo etiketi ---------- */
+    var C39 = { '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn', K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn', U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '*': 'nwnnwnwnn' };
+    function code39(t) {
+        var x = 0, r = '', s = ('*' + String(t).toUpperCase().replace(/[^0-9A-Z-]/g, '') + '*');
+        for (var i = 0; i < s.length; i++) { var p = C39[s.charAt(i)]; for (var j = 0; j < 9; j++) { var w = p.charAt(j) === 'w' ? 3 : 1; if (j % 2 === 0) { r += '<rect x="' + x + '" y="0" width="' + w + '" height="40"/>'; } x += w; } x += 1; }
+        return '<svg viewBox="0 0 ' + x + ' 40" preserveAspectRatio="none" style="width:100%;height:46px" fill="#000">' + r + '</svg>';
+    }
+    function printWin(title, body, css) {
+        var w = window.open('', '_blank'); if (!w) { toast('Açılır pencere engellendi. Tarayıcıda bu site için izin verin.'); return; }
+        w.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>'); w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 350);
+    }
+    function labelPrint(list) {
+        var st = S.settings, snd = [st.logoTitle + ' ' + st.logoSub, st.address, st.phone].filter(Boolean).join('<br>');
+        var b = list.map(function (o) {
+            var c = o.cust, ad = [c.address, (c.hood ? c.hood + ' Mah.' : ''), [c.district, c.city].filter(Boolean).join(' / ') + (c.zip ? ' ' + c.zip : '')].filter(Boolean).join('<br>');
+            return '<section class="lb"><div class="from"><b>GÖNDEREN</b><br>' + snd + '</div><div class="to"><b>ALICI</b><div class="nm">' + esc(c.name || '') + '</div><div class="tel">' + esc(c.phone || '') + '</div><div class="ad">' + ad + '</div></div><div class="inf">' + o.items.map(function (i) { return i.quantity + '× ' + esc(i.name); }).join(' · ') + '</div><div class="bc">' + code39(o.id) + '<div class="no">' + esc(o.id) + '</div></div></section>';
+        }).join('');
+        printWin('Kargo etiketleri', b, '@page{size:100mm 150mm;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif}.lb{width:100mm;height:150mm;padding:7mm;page-break-after:always;display:flex;flex-direction:column;gap:5mm;border:0}.from{font-size:10px;border-bottom:1px dashed #000;padding-bottom:4mm;line-height:1.35}.to{flex:1}.to b{font-size:10px}.nm{font-size:22px;font-weight:700;margin:3mm 0 1mm}.tel{font-size:16px;margin-bottom:3mm}.ad{font-size:16px;line-height:1.35}.inf{font-size:11px;border-top:1px solid #000;padding-top:3mm}.bc{text-align:center}.no{font:12px monospace;letter-spacing:2px;margin-top:1mm}');
     }
 
     /* ---------- Olaylar ---------- */
@@ -552,7 +648,7 @@
         return h + '</div>';
     }
     function pagesAll() {
-        var SYS = [['Ana sayfa', '/', 'Banner, kategoriler, öne çıkan ürünler, yorumlar', 'home'], ['Ürünler (liste)', '/urunler/', 'Tüm ürünler, filtreler, başlık', 'list'], ['Alt bilgi', '/', 'Alt bilgi yazısı, bağlantılar, telif', 'footer'], ['Ürün sayfası', '/urun/', 'Tüm ürün sayfalarının ortak bölümleri', ''], ['Sepet ve sipariş', '/sepet/', 'Sepet ve WhatsApp sipariş formu', ''], ['Favoriler', '/favoriler/', 'Müşterinin beğendiği ürünler', '']];
+        var SYS = [['Ana sayfa', '/', 'Banner, kategoriler, öne çıkan ürünler, yorumlar', 'home'], ['Ürünler (liste)', '/urunler/', 'Tüm ürünler, filtreler, başlık', 'list'], ['Alt bilgi', '/', 'Alt bilgi yazısı, bağlantılar, telif', 'footer'], ['Ürün sayfası', '/urun/', 'Tüm ürün sayfalarının ortak bölümleri', ''], ['Sepet ve sipariş', '/sepet/', 'Sepet ve WhatsApp sipariş formu', ''], ['Favoriler', '/favoriler/', 'Müşterinin beğendiği ürünler', ''], ['Sipariş sorgulama', '/siparis-sorgula/', 'Sipariş no ile durum sorgulama (Ayarlar\'dan açılır)', '']];
         var TY = { about: 'Hakkımızda', contact: 'İletişim', info: 'Bilgi sayfası', custom: 'Özel sayfa' };
         var row = function (t, sub, badge, path, c1, c2, c3) { return '<div class="pgr2"><div class="pgn"><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></div><span class="tag">' + esc(badge) + '</span><code class="pgp">' + esc(path) + '</code><div class="pgb">' + c1 + '</div><div class="pgb">' + c2 + '</div><div class="pgx">' + c3 + '</div></div>'; };
         var h = '<div class="wrap mid"><div class="head"><h1>Sayfalar</h1><span class="sp"></span><button class="btn pri" data-a="pgnew">+ Yeni sayfa oluştur</button></div>';
@@ -693,9 +789,10 @@
         if (!arr.length) { return ''; }
         return '<div class="card pgl">' + arr.map(function (st, i) { var u = used(st.id); return '<div class="pgr"><div class="pgn"><b>' + esc(st.name) + '</b><small>' + esc(sum(st)) + '</small></div><span class="chipst ' + (u ? 'on' : 'off') + '">' + u + ' üründe</span><div class="pga"><button class="btn sm pri" data-a="osedit" data-i="' + i + '">Düzenle</button><button class="btn sm ico" data-a="' + pre + 'dup" data-i="' + i + '" title="Çoğalt">⧉</button><button class="btn sm ico dng" data-a="' + pre + 'del" data-i="' + i + '" title="Sil">✕</button></div></div>'; }).join('') + '</div>';
     }
+    function tplTabs(on) { return '<div class="tabs">' + [['opt', 'Kişiselleştirme seçenekleri'], ['content', 'Ürün sayfası içeriği'], ['preview', 'Canlı önizleme tasarımları']].map(function (t) { return '<a class="' + (on === t[0] ? 'on' : '') + '" data-a="tptab" data-t="' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>'; }
     function osPage() {
-        var h = '<div class="wrap"><div class="head"><h1>Ürün şablonları</h1><span class="sp"></span><button class="btn pri" data-a="' + (OST === 'opt' ? 'osnew' : 'csnew') + '">+ Yeni şablon</button></div>';
-        h += '<div class="tabs"><a class="' + (OST === 'opt' ? 'on' : '') + '" data-a="ostab" data-t="opt">Kişiselleştirme seçenekleri</a><a class="' + (OST === 'content' ? 'on' : '') + '" data-a="ostab" data-t="content">Ürün sayfası içeriği</a></div>';
+        var h = '<div class="wrap"><div class="head"><h1>Şablonlar</h1><span class="sp"></span><button class="btn pri" data-a="' + (OST === 'opt' ? 'osnew' : 'csnew') + '">+ Yeni şablon</button></div>';
+        h += tplTabs(OST);
         if (OST === 'opt') {
             h += '<div class="card pgtip"><span>Örneğin "Kol düğmesi" şablonu: isim, yazı tipi, metal rengi… bir kez kurun, ürün düzenlerken <b>Şablondan kullan</b> deyin. Şablonu değiştirdiğinizde onu kullanan <b>tüm ürünler</b> güncellenir. Şablondan kullanmayan ürünlerdeki seçenekler olduğu gibi kalır.</span></div>';
             if (!S.optSets.length) { h += '<div class="card"><div class="empty">Henüz şablon yok. "+ Yeni şablon" ile oluşturun ya da bir ürünün seçeneklerini ürün sayfasından şablon olarak kaydedin.</div></div>'; }
@@ -723,6 +820,7 @@
     }
     function setActions(a, el) {
         var i = parseInt(el.dataset.i, 10), nid = function (x) { return x + Date.now().toString(36) + Math.floor(Math.random() * 99); };
+        if (a === 'tptab') { var tt = el.dataset.t; if (tt === 'preview') { location.hash = '#/previews'; return true; } OST = tt; OSEL = ''; if (location.hash.indexOf('#/optsets') === 0) { renderMain(); } else { location.hash = '#/optsets'; } return true; }
         if (a === 'ostab') { OST = el.dataset.t; OSEL = ''; renderMain(); return true; }
         if (a === 'osedit') { OSEL = String(i); renderMain(); window.scrollTo(0, 0); return true; }
         if (a === 'osback') { OSEL = ''; renderMain(); return true; }
@@ -752,7 +850,7 @@
         return '<div class="pvbi">' + esc((ENG.filter(function (x) { return x[0] === t.kind + '|' + (t.shape || ''); })[0] || ['', 'Hazır çizim'])[1]) + '</div>';
     }
     function pvList() {
-        var T = S.previewTypes, h = '<div class="wrap"><div class="head"><h1>Önizleme şablonları</h1><span class="sp"></span><button class="btn pri" data-a="pvtaddtoggle">+ Yeni şablon oluştur</button></div><div class="card pgtip"><span>Müşterinin ürün sayfasında gördüğü <b>canlı önizleme</b> çizimlerini burada oluşturur ve düzenlersiniz: yazı, fotoğraf, şekil, zincir ve kendi görsellerinizi istediğiniz yere koyun. Müşteriden hangi bilgilerin alınacağı (yazı, fotoğraf, seçenekler) her ürünün kendi sayfasında belirlenir.</span></div>';
+        var T = S.previewTypes, h = '<div class="wrap"><div class="head"><h1>Şablonlar</h1><span class="sp"></span><button class="btn pri" data-a="pvtaddtoggle">+ Yeni önizleme tasarımı</button></div>' + tplTabs('preview') + '<div class="card pgtip"><span>Müşterinin ürün sayfasında gördüğü <b>canlı önizleme</b> çizimlerini burada oluşturur ve düzenlersiniz: yazı, fotoğraf, şekil, zincir ve kendi görsellerinizi istediğiniz yere koyun. Müşteriden hangi bilgilerin alınacağı (yazı, fotoğraf, seçenekler) her ürünün kendi sayfasında belirlenir.</span></div>';
         if (DZ.add) {
             h += '<div class="card"><h2>Hangi başlangıçla oluşturalım?</h2><p class="sub">Başlangıç sadece yardımcıdır; sonrasında her şeyi değiştirebilirsiniz.</p><div class="stgrid">' + SAPV.starters.map(function (x) { return '<button class="stc" data-a="pvtnew" data-st="' + x.id + '"><span class="stp">' + SAPV.draw(SAPV.starter(x.id), { hex: '#d4af37', sample: true }).svg + '</span><b>' + esc(x.name) + '</b><small>' + esc(x.desc) + '</small></button>'; }).join('') + '</div></div>';
         }
@@ -951,6 +1049,10 @@
     function onInput(e) {
         var el = e.target, b = el.dataset && el.dataset.b;
         if (el.dataset && el.dataset.a === 'catos') {         var cc = S.cats[+el.dataset.i]; cc.optSets = cc.optSets || []; var ix = cc.optSets.indexOf(el.dataset.id); if (el.checked && ix < 0) { cc.optSets.push(el.dataset.id); } else if (!el.checked && ix > -1) { cc.optSets.splice(ix, 1); } mark(); return; }
+        if (el.dataset && el.dataset.osel) { OSL[el.dataset.osel] = el.checked; var ob = $('[data-a=ordlabels]'); if (ob) { var n9 = Object.keys(OSL).filter(function (k) { return OSL[k]; }).length; ob.textContent = 'Etiket yazdır' + (n9 ? ' (' + n9 + ')' : ''); } return; }
+        if (el.dataset && el.dataset.pdone) { var pm = el.dataset.pdone.split(':'), po = ORD[+pm[0]]; po.items[+pm[1]].done = el.checked; if (po.items.every(function (x) { return x.done; }) && po.status === 'new') { po.status = 'prep'; } ordPut(); renderMain(); return; }
+        if (el.id === 'rep-r') { RR = el.value; renderMain(); return; }
+        if (el.id === 'prod-f') { PF = el.value; renderMain(); return; }
         if (el.dataset && el.dataset.ord) { if (e.type === 'change' || el.tagName !== 'SELECT') { ordField(el); } return; }
         if (el.id === 'ord-q') { OF.s = el.value; var pos = el.selectionStart; renderMain(); var q2 = $('#ord-q'); q2.focus(); q2.setSelectionRange(pos, pos); return; }
         if (el.id === 'bset') { if (el.value) { var pk = S.products.filter(function (p) { return q.sel[p.id]; }); if (pk.length) { bulkTpl(pk, el.value); } } return; }
@@ -997,6 +1099,7 @@
         if (BP === 'p') {
             return '<div class="bulkp"><b>Toplu fiyat güncelleme</b><select id="bp-op"><option value="pup">% zam</option><option value="pdn">% indirim</option><option value="add">+ TL ekle</option><option value="sub">− TL düş</option><option value="set">Sabit fiyat yap</option></select><input type="number" id="bp-val" min="0" step="0.01" placeholder="Değer"><select id="bp-rd"><option value="">Yuvarlama yok</option><option value="90">Sonu ,90</option><option value="99">Sonu ,99</option><option value="int">Tam TL</option></select><label class="chk"><input type="checkbox" id="bp-cmp"> İndirimde eski fiyatı üstü çizili göster</label><button class="btn sm pri" data-a="bpapply">Uygula</button><button class="btn sm" data-a="bpanel" data-k="">Kapat</button></div>';
         }
+        if (BP === 'g') { return '<div class="bulkp"><b>Toplu hediye paketi</b><select id="bg-op"><option value="on">Seçili ürünlerde aç</option><option value="off">Seçili ürünlerde kapat</option><option value="fee">Sadece ücreti güncelle</option></select><input type="number" id="bg-fee" min="0" step="1" placeholder="Ücret (TL)" value="' + (+S.settings.giftFee || '') + '"><label class="chk"><input type="checkbox" id="bg-note" checked> Hediye notu da açık olsun</label><button class="btn sm pri" data-a="bgapply">Uygula</button><button class="btn sm" data-a="bpanel" data-k="">Kapat</button></div>'; }
         return '<div class="bulkp"><b>Toplu stok güncelleme</b><select id="bs-op"><option value="set">Stoğu şu yap</option><option value="add">Stoğa ekle</option><option value="sub">Stoktan düş</option></select><input type="number" id="bs-val" min="0" step="1" placeholder="Adet"><small>Beden/renk bazlı stok takibi olan ürünler atlanır.</small><button class="btn sm pri" data-a="bsapply">Uygula</button><button class="btn sm" data-a="bpanel" data-k="">Kapat</button></div>';
     }
     function bulkPrice(pick) {
@@ -1018,6 +1121,12 @@
         if (isNaN(val) || val < 0) { toast('Geçerli bir adet girin.'); return; }
         pick.forEach(function (p) { if (p.stockTracked) { sk++; return; } var o = +p.stock || 0; p.stock = Math.max(0, op === 'set' ? val : op === 'add' ? o + val : o - val); n++; });
         BP = ''; return persist().then(function () { toast(n + ' ürünün stoğu güncellendi.' + (sk ? ' ' + sk + ' ürün atlandı.' : '')); renderMain(); });
+    }
+    function bulkGift(pick) {
+        var op = $('#bg-op').value, fee = parseFloat($('#bg-fee').value), nt = $('#bg-note').checked;
+        if (op !== 'off' && (isNaN(fee) || fee < 0)) { if (op === 'fee') { toast('Geçerli bir ücret girin.'); return; } fee = 0; }
+        pick.forEach(function (p) { p.gift = p.gift || { on: false, fee: 0, note: true }; if (op === 'on') { p.gift.on = true; p.gift.fee = fee; p.gift.note = nt; } else if (op === 'off') { p.gift.on = false; } else { p.gift.fee = fee; } });
+        BP = ''; return persist().then(function () { toast(pick.length + ' üründe hediye paketi güncellendi.'); renderMain(); });
     }
     function bulkDup(pick) {
         pick.forEach(function (p) {
@@ -1049,6 +1158,7 @@
         if (a === 'bpapply') { bulkPrice(pick); return; }
         if (a === 'bsapply') { bulkStock(pick); return; }
         if (a === 'bdupl') { bulkDup(pick); return; }
+        if (a === 'bgapply') { bulkGift(pick); return; }
         if (a === 'bpub') { pick.forEach(function (p) { p.active = true; }); done(pick.length + ' ürün yayına alındı.'); }
         else if (a === 'bdraft') { pick.forEach(function (p) { p.active = false; }); done(pick.length + ' ürün taslağa alındı.'); }
         else if (a === 'bdel') { if (!confirm(pick.length + ' ürün kalıcı olarak silinsin mi? Bu işlem geri alınamaz.')) { return; } S.products = S.products.filter(function (p) { return !q.sel[p.id]; }); q.sel = {}; done(pick.length + ' ürün silindi.'); }
@@ -1056,7 +1166,7 @@
     function onClick(e) {
         if (e.target.closest('[data-nogo]')) { var ck = e.target.closest('[data-psel]'); if (ck) { if (ck.checked) { q.sel[ck.dataset.psel] = 1; } else { delete q.sel[ck.dataset.psel]; } $('#plist').innerHTML = prodTable(); } return; }
         var go = e.target.closest('[data-go]'); if (go) { location.hash = go.dataset.go; return; }
-        var ba = e.target.closest('[data-a]'); if (ba && /^(psall|bpub|bdraft|bdel|bclear|pclear|bpanel|bpapply|bsapply|bdupl)$/.test(ba.dataset.a)) { bulk(ba); return; }
+        var ba = e.target.closest('[data-a]'); if (ba && /^(psall|bpub|bdraft|bdel|bclear|pclear|bpanel|bpapply|bsapply|bdupl|bgapply)$/.test(ba.dataset.a)) { bulk(ba); return; }
         var tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; renderMain(); return; }
         var dt = e.target.closest('[data-dtab]'); if (dt) { dtab = dt.dataset.dtab; renderMain(); return; }
         var el = e.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT') { return; }
@@ -1064,7 +1174,7 @@
         e0 = e; if (/^(pvt|dz)/.test(a) && pvAction(a, el)) { return; }
         if (/^ord/.test(a) && ordActions(a, el)) { return; }
         if (a === 'cmdk') { cmdkOpen(); return; }
-        if (/^(os|cs)/.test(a) && setActions(a, el)) { return; }
+        if (/^(os|cs|tptab)/.test(a) && setActions(a, el)) { return; }
         if (a === 'reladd') { var rv = $('#rel-pick').value; if (rv) { cur.related = (cur.related || []).concat([rv]); mark(); renderMain(); } return; }
         if (a === 'reldel') { cur.related = (cur.related || []).filter(function (x) { return x !== el.dataset.id; }); mark(); renderMain(); return; }
         if (/^(d(new|tog|dup|del|pad|pde))/.test(a) && dActions(a, el)) { return; }

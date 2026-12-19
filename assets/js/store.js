@@ -119,7 +119,9 @@
             $$('.option-group', form).forEach(function (g) {
                 if (g.hidden) { return; }
                 var type = g.dataset.type, label = g.dataset.label || '', req = !!$('[required],[data-required]', g);
-                if (type === 'file') {
+                if (type === 'giftpack') {
+                    var gp = $('input', g); if (gp && gp.checked) { mod += parseFloat(g.dataset.fee) || 0; custom.push({ label: label, type: 'text', value: 'Evet' }); }
+                } else if (type === 'file') {
                     var f = $('input[type=file]', g), file = f && f.files && f.files[0];
                     if (file) { mod += parseFloat(g.dataset.fee) || 0; jobs.push(shrink(file).then(function (u) { custom.push({ label: label, type: 'file', value: u }); })); }
                     else if (req) { errors.push('"' + label + '" için fotoğraf yüklemelisiniz.'); }
@@ -440,6 +442,11 @@
             }
             h += '</div>';
         }
+        if (p.gift && p.gift.on) {
+            var gf = +p.gift.fee || 0, gm = +S.settings.giftNoteMax || 200;
+            h += '<div class="gift-box"><div class="option-group" data-type="giftpack" data-label="Hediye paketi" data-fee="' + gf + '"><label class="gift-chk"><input type="checkbox" id="gift-pack"> <span class="gift-ic">' + icon('gift', 20) + '</span><span><b>Hediye paketi olsun</b><small>Özel kutu ve ambalajla gönderilir</small></span><em>' + (gf ? '+' + gf + ' ₺' : 'Ücretsiz') + '</em></label></div>' +
+                (p.gift.note !== false ? '<div class="option-group gift-note" data-type="text" data-label="Hediye notu" hidden><label class="gift-nl">Hediye notunuz <small>(isteğe bağlı)</small><input type="text" maxlength="' + gm + '" placeholder="Örn. Doğum günün kutlu olsun!"></label></div>' : '') + '</div>';
+        }
         h += '<div class="product-actions"><div class="row"><div class="qty-selector" data-qty><button class="qty-btn" type="button" data-step="-1" aria-label="Azalt">−</button><span class="qty-value" id="qty-value">1</span><button class="qty-btn" type="button" data-step="1" aria-label="Artır">+</button></div><button type="submit" class="btn btn-primary btn-add" data-add ' + (inStock ? '' : 'disabled') + '>' + icon('cart', 20) + ' Sepete Ekle</button></div><button type="submit" name="buy" value="1" class="btn btn-outline btn-full" ' + (inStock ? '' : 'disabled') + '>' + icon('bolt', 18) + ' Hemen Satın Al</button></div></form></div></div>';
         var cross = (p.related || []).map(function (id) { return P.filter(function (x) { return x.id === id && x.active; })[0]; }).filter(Boolean).slice(0, 4);
         if (cross.length) { h += '<div class="related-section cross-section"><div class="section-header"><h2 class="section-title left">Bununla iyi gider</h2></div><div class="product-grid cross-grid">' + cross.map(card).join('') + '</div></div>'; }
@@ -606,6 +613,7 @@
         L.push('Kargo: ' + (ship ? money(ship) + ' TL' : 'Ücretsiz'), '*GENEL TOPLAM: ' + money(pr.total) + ' TL*');
         L.push('', 'Ödeme yöntemi: ' + cu.pay);
         if (cu.note) { L.push('Sipariş notu: ' + cu.note); }
+        if (st.orderLookup) { L.push('', 'Sipariş sorgulama: ' + location.origin + B + '/siparis-sorgula/'); }
         if (items.some(function (i) { return (i.customization || []).some(function (c) { return c.type === 'file'; }); })) { L.push('', 'Not: Fotoğrafı bu sohbetten ayrıca göndereceğim.'); }
         L.push('', st.orderClosing || 'Siparişimin onaylanmasını rica ederim. Teşekkürler.');
         return L.join('\n');
@@ -648,6 +656,28 @@
         var b = document.createElement('div'); b.className = 'cart-remind'; b.innerHTML = '<span>' + icon('cart', 18) + ' Sepetinizde <b>' + n + ' ürün</b> sizi bekliyor.</span><a class="btn btn-primary btn-sm" href="' + B + '/sepet/">Sepete git</a><button type="button" aria-label="Kapat">×</button>';
         $('button', b).addEventListener('click', function () { b.remove(); try { sessionStorage.setItem('sa-cr', '1'); } catch (e) { } });
         document.body.appendChild(b);
+    }
+    document.addEventListener('change', function (e) { if (e.target && e.target.id === 'gift-pack') { var n = document.querySelector('.gift-note'); if (n) { n.hidden = !e.target.checked; } } });
+    /* ---------- Sipariş sorgulama ---------- */
+    function trackPage() {
+        var root = $('#track-root'); if (!root) { return; }
+        document.title = 'Sipariş Sorgulama | ' + S.settings.logoTitle + ' ' + S.settings.logoSub;
+        var on = !!S.settings.orderLookup, wa = 'https://wa.me/' + String(S.settings.whatsapp || '905535468133').replace(/\D/g, '');
+        var h = '<section class="pg-hero"><div class="container"><p class="pg-eye">SİPARİŞ SORGULAMA</p><h1>Siparişim nerede?</h1><p class="pg-intro">Sipariş numaranız ve telefon numaranızla siparişinizin durumunu görün.</p></div></section><div class="container track-wrap">';
+        if (!on) { h += '<div class="card-lite track-off"><h3>Çok yakında</h3><p>Online sipariş sorgulama yakında aktif olacak. Şimdilik siparişinizi WhatsApp yazışmamızdan takip edebilir veya bize yazabilirsiniz.</p><a class="btn btn-primary" target="_blank" rel="noopener" href="' + wa + '">' + icon('whatsapp', 18) + ' WhatsApp\'tan sor</a></div>'; }
+        else { h += '<form class="card-lite track-form" id="track-form"><label>Sipariş numarası<input name="no" required placeholder="SA-261219-1234" autocomplete="off"></label><label>Telefon numaranız<input name="phone" required placeholder="05XX XXX XX XX" inputmode="tel"></label><button class="btn btn-primary" type="submit">Sorgula</button></form><div id="track-res"></div>'; }
+        root.innerHTML = h + '</div>';
+        var f = $('#track-form'); if (!f) { return; }
+        f.addEventListener('submit', function (e) {
+            e.preventDefault(); var no = f.no.value.trim().toUpperCase(), ph = f.phone.value.replace(/\D/g, '').slice(-10), out = $('#track-res');
+            var show = function (o) {
+                if (!o || !ph || String((o.cust && o.cust.phone) || o.phone || '').replace(/\D/g, '').slice(-10) !== ph) { out.innerHTML = '<div class="card-lite track-err">Bu bilgilerle bir sipariş bulunamadı. Numarayı ve telefonu kontrol edin.</div>'; return; }
+                var st = o.status || 'new', steps = [['Sipariş alındı', 1], ['Ödeme alındı', o.payStatus === 'paid' ? 1 : 0], ['Hazırlanıyor', st === 'prep' || st === 'ship' || st === 'done' ? 1 : 0], ['Kargoya verildi', st === 'ship' || st === 'done' ? 1 : 0], ['Teslim edildi', st === 'done' ? 1 : 0]];
+                out.innerHTML = '<div class="card-lite track-ok"><h3>Sipariş ' + esc(o.id) + '</h3>' + (st === 'cancel' ? '<p class="track-c">Bu sipariş iptal edilmiştir.</p>' : '<ol class="track-steps">' + steps.map(function (x) { return '<li class="' + (x[1] ? 'on' : '') + '"><i></i>' + x[0] + '</li>'; }).join('') + '</ol>') + (o.cargo && o.cargo.code ? '<p>Kargo: <b>' + esc(o.cargo.firm || '') + '</b> — takip no: <b>' + esc(o.cargo.code) + '</b></p>' : '') + '<ul class="track-it">' + (o.items || []).map(function (i) { return '<li>' + i.quantity + '× ' + esc(i.name) + '</li>'; }).join('') + '</ul></div>';
+            };
+            if (S.settings.orderApi) { fetch(S.settings.orderApi + (S.settings.orderApi.indexOf('?') > -1 ? '&' : '?') + 'no=' + encodeURIComponent(no) + '&phone=' + encodeURIComponent(ph)).then(function (r) { return r.json(); }).then(show).catch(function () { out.innerHTML = '<div class="card-lite track-err">Şu an sorgulanamıyor, lütfen daha sonra deneyin.</div>'; }); return; }
+            try { var r = indexedDB.open('steelart-preview-db', 1); r.onsuccess = function () { var g = r.result.transaction('state').objectStore('state').get('orders'); g.onsuccess = function () { show((g.result || []).filter(function (o) { return String(o.id).toUpperCase() === no; })[0]); }; }; r.onerror = function () { show(null); }; } catch (x) { show(null); }
+        });
     }
     var emptyHTML = null;
     function renderCart() {
@@ -1141,7 +1171,7 @@
             else if ($('.hero')) { home(); }
             else if ($('.cart-page')) { renderCart(); }
             else if ($('#page-root')) { pageView(); }
-            else if ($('#fav-root')) { favPage(); }
+            else if ($('#fav-root')) { favPage(); } else if ($('#track-root')) { trackPage(); }
             paintFav(); cartReminder();
             placeBlocks();
         } catch (e) { if (window.console) { console.error(e); } }
