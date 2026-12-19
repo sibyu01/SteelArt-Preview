@@ -1958,3 +1958,8 @@ a.pg-ch:hover{border-color:var(--gold,#c9a227)}.pg-ch strong{display:block}.pg-c
 .low-tag{display:inline-block;margin-top:4px;color:#b3261e;font-size:12px;font-weight:700}
 .card-old{color:#999;font-size:.8em;font-weight:400;margin-left:4px}
 .camp-tag{display:inline-block;margin-left:6px;background:#a8801a;color:#fff;font-size:11px;padding:2px 7px;border-radius:10px}
+.action-btn{position:relative}.fav-badge{position:absolute;top:4px;right:4px;background:var(--gold);color:#fff;font-size:11px;font-weight:600;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px}.fav-badge[hidden]{display:none}
+.fav-wrap{padding:28px 0 60px}.fav-bar{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}.fav-bar .sp{flex:1}
+.cross-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.cross-section{margin-top:40px}
+.cart-remind{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:90;background:#1c1a17;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:calc(100vw - 24px)}.cart-remind span{display:flex;gap:8px;align-items:center;font-size:14px}.cart-remind button{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;opacity:.7}
+.bk-insta{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bk-insta img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}@media(max-width:640px){.bk-insta{grid-template-columns:repeat(2,1fr)}}
