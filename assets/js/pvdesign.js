@@ -118,5 +118,31 @@
         var s = STARTERS.filter(function (x) { return x.id === id; })[0] || STARTERS[0], d = { layers: JSON.parse(JSON.stringify(s.layers)) };
         d.layers.forEach(function (L, i) { L.id = 'l' + Date.now().toString(36) + i; }); return d;
     }
-    w.SAPV = { draw: draw, fit: fit, slots: slots, starters: STARTERS, starter: starter, FONTS: FONTS, COLORS: COLORS, SHAPES: SHAPES, TYPES: TYPES, shade: shade };
+
+    /* ---- kargo süresi (saat bazlı) ---- */
+    var SHIPDEF = { on: true, cutoff: '11:00', days: [1, 2, 3, 4, 5, 6], holidays: '', prep: 0, textToday: 'Bugün kargoda', textTomorrow: 'Yarın kargoda', textDay: '{gün} kargoda', countdown: true };
+    var TRD = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'], TRM = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    function ist(t) {
+        var f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(new Date(t)), o = {};
+        f.forEach(function (x) { o[x.type] = x.value; });
+        return { y: +o.year, m: +o.month, d: +o.day, h: (+o.hour) % 24, mi: +o.minute, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday) };
+    }
+    function ship(cfg, prepOv, now) {
+        var c = {}; Object.keys(SHIPDEF).forEach(function (k) { c[k] = cfg && cfg[k] !== undefined && cfg[k] !== '' ? cfg[k] : SHIPDEF[k]; });
+        if (c.on === false) { return null; }
+        var t = ist(now || Date.now()), cm = (c.cutoff || '11:00').split(':'), cut = (+cm[0] || 0) * 60 + (+cm[1] || 0), nowM = t.h * 60 + t.mi;
+        var hol = String(c.holidays || '').split(/[\s,;]+/).filter(Boolean), days = (c.days || []).map(Number);
+        var key = function (d) { return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); };
+        var work = function (d) { return days.indexOf(d.getUTCDay()) > -1 && hol.indexOf(key(d)) < 0; };
+        var day = new Date(Date.UTC(t.y, t.m - 1, t.d)), today = new Date(day.getTime()), off = 0, left = cut - nowM;
+        var prep = prepOv === undefined || prepOv === null || prepOv === '' ? +c.prep || 0 : +prepOv || 0;
+        if (!work(day) || left <= 0) { do { day.setUTCDate(day.getUTCDate() + 1); off++; } while (!work(day) && off < 21); }
+        for (var i = 0; i < prep; i++) { do { day.setUTCDate(day.getUTCDate() + 1); off++; } while (!work(day) && off < 60); }
+        var diff = Math.round((day - today) / 86400000), res = { diff: diff, prep: prep, date: day };
+        if (diff === 0) { res.main = c.textToday; var hh = Math.floor(left / 60), mm = left % 60; res.sub = c.countdown ? 'Siparişi ' + (hh ? hh + ' saat ' : '') + mm + ' dk içinde verirseniz.' : ''; }
+        else if (diff === 1) { res.main = c.textTomorrow; res.sub = ''; }
+        else { res.main = String(c.textDay).replace('{gün}', diff < 7 ? TRD[day.getUTCDay()] : day.getUTCDate() + ' ' + TRM[day.getUTCMonth()] + ' ' + TRD[day.getUTCDay()]); res.sub = ''; }
+        return res;
+    }
+    w.SAPV = { ship: ship, SHIPDEF: SHIPDEF, draw: draw, fit: fit, slots: slots, starters: STARTERS, starter: starter, FONTS: FONTS, COLORS: COLORS, SHAPES: SHAPES, TYPES: TYPES, shade: shade };
 })(window);
