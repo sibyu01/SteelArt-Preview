@@ -2,18 +2,6 @@ name: Deploy SteelArt preview
 on:
   push:
     branches: [main]
-    paths:
-      - 'index.html'
-      - 'site.css'
-      - 'home-reference.css'
-      - 'assets/**'
-      - 'app.js'
-      - '404.html'
-      - 'admin.html'
-      - 'admin.js'
-      - 'admin.css'
-      - 'preview-data.js'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:

@@ -478,7 +478,8 @@
         var sig = id + '|' + custom.map(function (c) { return c.label + '=' + (c.type === 'file' ? c.value.length : c.value); }).join('|');
         return 's' + sig.split('').reduce(function (h, ch) { return (h * 31 + ch.charCodeAt(0)) | 0; }, 7);
     }
-    function getCust() { try { return JSON.parse(localStorage.getItem(CUST_KEY) || '{}'); } catch (e) { return {}; } }
+    function remembers() { try { return localStorage.getItem('steelart-remember') === '1'; } catch (e) { return false; } }
+    function getCust() { if (!remembers()) { return {}; } try { return JSON.parse(localStorage.getItem(CUST_KEY) || '{}'); } catch (e) { return {}; } }
     function shipOf(total) {
         var st = S.settings, fee = Number(st.shipFee) || 0, free = Number(st.freeOver) || 0;
         if (fee <= 0 || (free > 0 && total >= free)) { return 0; }
@@ -721,6 +722,7 @@
             pr.hints.slice(0, 2).map(function (h) { return '<p class="ct-promo">' + esc(h) + '</p>'; }).join('') +
             '<div class="ct-sr tot"><span>Genel toplam</span><b>' + money(pr.total) + ' TL</b></div>' +
             ((S.discounts.coupons || []).some(function (k) { return k.active; }) || getCouponCode() ? '<div class="ct-coupon">' + (pr.coupon ? '<div class="ct-coupon-ok"><span>' + icon('check', 16) + ' <b>' + esc(pr.coupon.code) + '</b> uygulandı</span><button type="button" class="ct-lnk dng" id="cp-rm">Kaldır</button></div>' : '<div class="ct-coupon-row"><input id="cp-in" type="text" placeholder="İndirim kodu" value="' + esc(getCouponCode()) + '" autocapitalize="characters"><button type="button" class="btn btn-outline" id="cp-ap">Uygula</button></div>' + (pr.couponError ? '<p class="ct-err">' + esc(pr.couponError) + '</p>' : '')) + '</div>' : '') +
+            '<label class="ct-kvkk"><input type="checkbox" id="ct-rem"' + (remembers() ? ' checked' : '') + '> <span>Bilgilerimi sonraki siparişler için bu cihazda hatırla (isteğe bağlı)</span></label>' +
             '<label class="ct-kvkk"><input type="checkbox" id="ct-kvkk"> <span><a href="' + B + '/bilgi/gizlilik-kvkk/" target="_blank">Gizlilik ve KVKK</a> metnini okudum, bilgilerimin siparişim için kullanılmasını kabul ediyorum.</span></label><p class="ct-err" id="ct-kvkk-err" hidden>Devam etmek için onaylamalısınız.</p>' +
             '<button type="button" class="btn btn-primary btn-full ct-send" id="wa-order">' + icon('whatsapp', 20) + ' Siparişi WhatsApp ile Gönder</button>' +
             '<p class="ct-help">' + esc(st.orderNote || '') + '</p><a href="' + B + '/urunler/" class="btn btn-outline btn-full">Alışverişe devam et</a></div></aside></div>';
@@ -746,8 +748,8 @@
             var o = {}; $$('input,textarea', form).forEach(function (e) { o[e.name] = e.value.trim(); });
             var pay = $('input[name=pay]:checked', page); o.pay = pay ? pay.value : ''; return o;
         }
-        function save() { try { localStorage.setItem(CUST_KEY, JSON.stringify(read())); } catch (e) {} }
-        form.addEventListener('input', save); $$('input[name=pay]', page).forEach(function (r) { r.addEventListener('change', save); });
+        function save() { try { var r = $('#ct-rem', page); if (r && r.checked) { localStorage.setItem('steelart-remember', '1'); localStorage.setItem(CUST_KEY, JSON.stringify(read())); } else { localStorage.removeItem('steelart-remember'); localStorage.removeItem(CUST_KEY); } } catch (e) {} }
+        form.addEventListener('input', save); var rem = $('#ct-rem', page); if (rem) { rem.addEventListener('change', save); } $$('input[name=pay]', page).forEach(function (r) { r.addEventListener('change', save); });
         function validate() {
             var o = read(), errs = {}, digits = (o.phone || '').replace(/\D/g, '');
             if (o.name.length < 3 || o.name.indexOf(' ') === -1) { errs.name = 'Ad ve soyadınızı yazın.'; }

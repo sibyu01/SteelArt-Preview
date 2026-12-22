@@ -1,0 +1,2 @@
+/* Yönetim paneli: hiçbir koşulda çerçeve içine alınamaz */
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location; } catch (e) { } }

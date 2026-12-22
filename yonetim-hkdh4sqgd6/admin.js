@@ -1,7 +1,7 @@
 /* SteelArt önizleme — yönetim paneli (Shopify tarzı, tarayıcıda çalışır) */
 (function () {
     'use strict';
-    var D = window.STORE, B = D.base, DB_KEY = 'v3', PASS = 'steelart-demo';
+    var D = window.STORE, B = D.base, DB_KEY = 'v3', AUTH = 'pbkdf2$600000$uXvtH6XoMffPD8rKE1c1sA==$RObCX81fL53JB2U5JuYODcMNaG1GOIQ8z9TqtD1y8dY=';
     var $ = function (s, r) { return (r || document).querySelector(s); };
     var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -300,6 +300,7 @@
                 '<div class="card"><h2>Sipariş ve kargo</h2><p class="sub">Müşteri WhatsApp ile sipariş verirken bu ayarlar kullanılır.</p><div class="grid2">' + fld('Sipariş no öneki', 'S.settings.orderPrefix', { ph: 'SA', hint: 'Örn. SA-261212-4821' }) + fld('Kargo ücreti (TL)', 'S.settings.shipFee', { type: 'number', num: 1, min: 0, hint: '0 = ücretsiz kargo' }) + '</div>' + fld('Ücretsiz kargo limiti (TL)', 'S.settings.freeOver', { type: 'number', num: 1, min: 0, hint: 'Sepet bu tutara ulaşınca kargo ücretsiz olur. 0 = limit yok.' }) +
                 fld('Ödeme yöntemleri', 'S.settings.payMethods', { type: 'area', rows: 3, lines: 1, hint: 'Her satıra bir yöntem. Müşteri sipariş formunda seçer.' }) + fld('Ödeme bilgilendirme metni', 'S.settings.payNote', { type: 'area', rows: 2 }) + fld('Sipariş özeti notu', 'S.settings.orderNote', { type: 'area', rows: 2, hint: 'Sepet özetinin altında görünür.' }) + fld('WhatsApp mesajı — açılış satırı (isteğe bağlı)', 'S.settings.orderGreeting', { ph: 'Merhaba, web sitenizden sipariş vermek istiyorum.' }) + fld('WhatsApp mesajı — kapanış satırı', 'S.settings.orderClosing') + '</div>' +
                 '<div class="card"><h2>Satış ayarları</h2><div class="grid2">' + '<label class="chk"><input type="checkbox" data-b="S.settings.cartReminder" data-bool="1"' + (S.settings.cartReminder === false ? '' : ' checked') + '> Sepeti dolu bırakıp dönen müşteriye "Sepetinizde ürün sizi bekliyor" hatırlatması göster</label>' + fld('Hediye paketi varsayılan ücreti (TL)', 'S.settings.giftFee', { type: 'number', num: 1, min: 0, hint: 'Yeni ürünlerde başlangıç değeri. Her üründe ayrıca değiştirilebilir.' }) + fld('Hediye notu en fazla karakter', 'S.settings.giftNoteMax', { type: 'number', num: 1, min: 20, ph: '200' }) + '<label class="chk"><input type="checkbox" data-b="S.settings.orderLookup" data-bool="1"' + (S.settings.orderLookup ? ' checked' : '') + '> Sipariş sorgulama sayfasını aç (/siparis-sorgula/)</label>' + fld('Sipariş sorgulama adresi (sunucu API)', 'S.settings.orderApi', { ph: 'https://…/api/order-status', hint: 'Sunucu hazır olunca yazın. Boşsa yalnızca bu tarayıcıdaki siparişler sorgulanır (deneme).' }) + fld('"Son N adet" uyarı eşiği', 'S.settings.lowStock', { type: 'number', num: 1, min: 0, hint: 'Stok bu sayıya veya altına inince ürün sayfasında "Son N adet!" görünür. 0 = kapalı.' }) + '</div></div>' +
+                '<div class="card"><h2>Yönetici şifresi</h2><p class="sub">Şifre sitede açık saklanmaz, yalnızca tek yönlü bir karma (hash) saklanır. Yeni şifre için: yeni şifreyi yazın, üretilen kodu Claude\'a iletin; koda işlenince geçerli olur. Şifre kendisi kimseyle paylaşılmamalıdır.</p><div class="grid2"><label class="f"><span>Yeni şifre (en az 14 karakter)</span><input type="password" id="npw" autocomplete="new-password"></label><div><button class="btn" data-a="mkhash">Karma kodu üret</button></div></div><textarea id="nph" rows="3" readonly hidden style="width:100%;margin-top:8px;font-size:12px"></textarea></div>' +
                 '<div class="card"><h2>Görseller ve depolama</h2><p class="sub" id="stor">Depolama hesaplanıyor…</p><p class="sub">Büyük görseller alanı doldurur. Bu düğme 160 KB üzeri görselleri 1200 px ve iyi kalitede yeniden sıkıştırır; mağaza görünümü değişmez.</p><button class="btn" data-a="optimg">Görselleri küçült</button></div><div class="card"><h2>Yedekleme</h2><p class="sub">Önizleme verileri bu tarayıcıda saklanır. Başka bir cihaza taşımak veya yedek almak için dışa aktarın. <b>' + (bkDays() === null ? 'Henüz yedek almadınız.' : bkDays() === 0 ? 'Son yedek: bugün.' : 'Son yedek: ' + bkDays() + ' gün önce.') + '</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="export">Yedeği indir</button><label class="btn" style="cursor:pointer">Yedekten yükle<input type="file" accept=".json" hidden data-a="import"></label><button class="btn dng" data-a="reset">Varsayılana sıfırla</button></div></div></div>';
         }
     };
@@ -1295,6 +1296,7 @@
         if (a === 'pgnew') { pgNew(); return; }
         if (a === 'pgdup') { var c2 = JSON.parse(JSON.stringify(S.pages[i])), nb = S.pages[i].slug + '-kopya'; while (S.pages.some(function (x) { return x.slug === nb; })) { nb += '-2'; } c2.slug = nb; c2.path = '/sayfa/?s=' + nb; c2.menuTitle = (c2.menuTitle || c2.title) + ' (kopya)'; c2.title = c2.menuTitle; c2.type = c2.type === 'custom' ? 'custom' : 'info'; if (S.blocks && S.blocks['sayfa/' + S.pages[i].slug]) { S.blocks['sayfa/' + nb] = JSON.parse(JSON.stringify(S.blocks['sayfa/' + S.pages[i].slug])); } S.pages.splice(i + 1, 0, c2); mark(); renderMain(); return; }
         if (a === 'pgmenu') { var pg2 = S.pages[i], arr2 = S[el.dataset.t]; if (arr2.some(function (m) { return m.url === pg2.path; })) { toast('Zaten menüde var.'); return; } arr2.push({ label: pg2.menuTitle || pg2.title, url: pg2.path }); mark(); toast('Eklendi. Kaydet\'e basmayı unutmayın.'); return; }
+        if (a === 'mkhash') { var pw = $('#npw').value; if (pw.length < 14) { toast('Şifre en az 14 karakter olmalı.'); return; } mkHash(pw).then(function (h) { var t = $('#nph'); t.value = h; t.hidden = false; t.select(); $('#npw').value = ''; }); return; }
         if (a === 'save') { save(); return; }
         if (a === 'discard') { dbGet().then(function (s) { S = merge(s); unmark(); if (curNew) { location.hash = '#/products'; } else { route(); } }); return; }
         if (a === 'logout') { try { sessionStorage.removeItem('sa-admin'); } catch (x) { } location.reload(); return; }
@@ -1320,7 +1322,7 @@
         else if (a === 'catdel') { var c = S.cats[i]; if (!confirm('"' + c.name + '" silinsin mi? Bu kategorideki ürünler kategorisiz kalır.')) { return; } S.products.forEach(function (p) { if (p.category === c.slug) { p.category = ''; } }); S.cats.forEach(function (x) { if (x.parent === c.slug) { x.parent = ''; } }); S.cats.splice(i, 1); }
         else if (a === 'dup') { var cp = clone(cur); cp.name += ' (kopya)'; var base = cp.id + '-kopya', id = base, n = 2; while (S.products.some(function (p) { return p.id === id; })) { id = base + n++; } cp.id = id; cp.active = false; S.products.unshift(cp); persist().then(function () { toast('Ürün çoğaltıldı (taslak olarak).'); location.hash = '#/products/' + id; }); return; }
         else if (a === 'delprod') { if (!confirm('"' + cur.name + '" kalıcı olarak silinsin mi?')) { return; } S.products.splice(S.products.indexOf(cur), 1); persist().then(function () { unmark(); toast('Ürün silindi.'); location.hash = '#/products'; }); return; }
-        else if (a === 'export') { try { localStorage.setItem('sa-bk', String(Date.now())); } catch (x) { } var out = { v: 3 }; KEYS.forEach(function (k) { out[k] = S[k]; }); ordGet().then(function (od) { out.orders = od; var u = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = 'steelart-yedek.json'; l.click(); }); return; }
+        else if (a === 'export') { try { localStorage.setItem('sa-bk', String(Date.now())); } catch (x) { } var out = { v: 3 }; KEYS.forEach(function (k) { out[k] = S[k]; }); ordGet().then(function (od) { out.orders = od; var pw = prompt('Yedek şifresi (önerilir — müşteri bilgileri içerir). Şifresiz kaydetmek için boş bırakın:') || ''; if (!pw) { saveFile(JSON.stringify(out), 'steelart-yedek.json'); return; } if (pw.length < 8) { toast('Şifre en az 8 karakter olmalı.'); return; } encBackup(out, pw).then(function (e) { saveFile(JSON.stringify(e), 'steelart-yedek-sifreli.json'); }); }); return; }
         else if (a === 'reset') { if (!confirm('Tüm değişiklikler silinip varsayılan içeriğe dönülsün mü?')) { return; } dbDel().then(function () { S = merge(null); unmark(); toast('Varsayılana dönüldü.'); route(); }); return; }
         else { changed = false; }
         if (changed) { mark(); renderMain(); }
@@ -1332,7 +1334,7 @@
         } else if (a === 'upload') {
             fileToData(el.files[0], 1600).then(function (u) { if (u) { setp(el.dataset.path, u); mark(); renderMain(); } });
         } else if (a === 'import') {
-            var fr = new FileReader(); fr.onload = function () { try { var j = JSON.parse(fr.result); if (j.v !== 3) { throw 0; } if (j.orders && j.orders.length) { ORD = j.orders; ordPut(); } S = merge(j); mark(); toast('Yedek yüklendi. Kaydet\'e basarak onaylayın.'); renderMain(); } catch (x) { toast('Geçersiz yedek dosyası.'); } }; fr.readAsText(el.files[0]);
+            var fr = new FileReader(); fr.onload = function () { function ap(j) { try { if (j.v !== 3) { throw 0; } if (j.orders && j.orders.length) { ORD = j.orders; ordPut(); } S = merge(j); mark(); toast('Yedek yüklendi. Kaydet\'e basarak onaylayın.'); renderMain(); } catch (x) { toast('Geçersiz yedek dosyası.'); } } var j0; try { j0 = JSON.parse(fr.result); } catch (x) { toast('Geçersiz yedek dosyası.'); return; } if (j0.enc) { var pw = prompt('Yedek şifresi:'); if (!pw) { return; } decBackup(j0, pw).then(ap, function () { toast('Şifre hatalı veya dosya bozuk.'); }); } else { ap(j0); } }; fr.readAsText(el.files[0]);
         }
     }
 
@@ -2036,15 +2038,52 @@
         });
         route();
     }
+    /* ---- Giriş güvenliği: PBKDF2 doğrulama, kilitleme, zaman aşımı ---- */
+    function b64d(x) { var b = atob(x), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { u[i] = b.charCodeAt(i); } return u; }
+    function b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) { s += String.fromCharCode(u[i]); } return btoa(s); }
+    function pbk(pw, salt, it) {
+        return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+            return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: it }, k, 256);
+        }).then(function (b) { return new Uint8Array(b); });
+    }
+    function eqb(a, b) { if (a.length !== b.length) { return false; } var r = 0; for (var i = 0; i < a.length; i++) { r |= a[i] ^ b[i]; } return r === 0; }
+    function checkPw(pw) { var p = AUTH.split('$'); return pbk(pw, b64d(p[2]), +p[1]).then(function (h) { return eqb(h, b64d(p[3])); }); }
+    function mkHash(pw) { var salt = crypto.getRandomValues(new Uint8Array(16)); return pbk(pw, salt, 600000).then(function (h) { return 'pbkdf2$600000$' + b64e(salt) + '$' + b64e(h); }); }
+    window.__saMkHash = mkHash;
+    /* ---- Şifreli yedek (AES-GCM) ---- */
+    function aesKey(pw, salt, it) { return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (k) { return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: it }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }); }
+    function encBackup(obj, pw) { var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)); return aesKey(pw, salt, 300000).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(obj))); }).then(function (c) { return { enc: 1, it: 300000, salt: b64e(salt), iv: b64e(iv), data: b64e(new Uint8Array(c)) }; }); }
+    function decBackup(j, pw) { return aesKey(pw, b64d(j.salt), j.it).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(j.iv) }, k, b64d(j.data)); }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); }); }
+    function saveFile(txt, name) { var u = URL.createObjectURL(new Blob([txt], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = name; l.click(); }
+    var LK = 'sa-lock';
+    function lockInfo() { try { return JSON.parse(localStorage.getItem(LK) || '{}'); } catch (x) { return {}; } }
+    function lockSave(o) { try { localStorage.setItem(LK, JSON.stringify(o)); } catch (x) { } }
+    function lockWait(n) { return n < 3 ? 0 : n < 5 ? 30 : n < 8 ? 300 : n < 12 ? 3600 : 86400; }
+    var IDLE_MS = 30 * 60 * 1000, lastAct = Date.now();
+    function logout() { try { sessionStorage.removeItem('sa-admin'); } catch (x) { } location.reload(); }
+    function watchIdle() {
+        ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true }); });
+        setInterval(function () { if (Date.now() - lastAct > IDLE_MS) { logout(); } }, 20000);
+    }
     function login() {
-        $('#app').innerHTML = '<div class="login"><form class="box" id="lf"><div class="logo">S</div><h1>SteelArt Yönetim</h1><p>Mağazanı yönetmek için giriş yap.</p><div class="err" id="le" hidden>Şifre hatalı.</div><label class="f"><span>Kullanıcı adı</span><input type="text" value="admin" id="lu" autocomplete="username"></label><label class="f"><span>Şifre</span><input type="password" id="lp" autocomplete="current-password" autofocus></label><button class="btn pri" style="width:100%;padding:10px">Giriş yap</button><p class="hint" style="margin:14px 0 0">Önizleme hesabı: <b>admin</b> / <b>steelart-demo</b></p></form></div>';
+        $('#app').innerHTML = '<div class="login"><form class="box" id="lf"><div class="logo">S</div><h1>SteelArt Yönetim</h1><p>Mağazanı yönetmek için giriş yap.</p><div class="err" id="le" hidden></div><label class="f"><span>Kullanıcı adı</span><input type="text" id="lu" autocomplete="username"></label><label class="f"><span>Şifre</span><input type="password" id="lp" autocomplete="current-password" autofocus></label><button class="btn pri" style="width:100%;justify-content:center" id="lb">Giriş yap</button></form></div>';
+        var busy = false;
         $('#lf').addEventListener('submit', function (e) {
-            e.preventDefault();
-            if ($('#lu').value.trim() === 'admin' && $('#lp').value === PASS) { try { sessionStorage.setItem('sa-admin', '1'); } catch (x) { } start(); } else { $('#le').hidden = false; }
+            e.preventDefault(); if (busy) { return; }
+            var li = lockInfo(), now = Date.now(), er = $('#le');
+            if (li.until && li.until > now) { er.textContent = 'Çok fazla deneme. ' + Math.ceil((li.until - now) / 1000) + ' sn sonra tekrar deneyin.'; er.hidden = false; return; }
+            busy = true; $('#lb').disabled = true;
+            var okUser = $('#lu').value.trim() === 'admin';
+            checkPw($('#lp').value).then(function (okp) {
+                busy = false; $('#lb').disabled = false;
+                if (okp && okUser) { lockSave({}); try { sessionStorage.setItem('sa-admin', '1'); } catch (x) { } lastAct = Date.now(); start(); return; }
+                var n = (li.n || 0) + 1, w = lockWait(n); lockSave({ n: n, until: w ? Date.now() + w * 1000 : 0 });
+                er.textContent = w ? 'Hatalı giriş. ' + w + ' sn beklemeniz gerekiyor.' : 'Kullanıcı adı veya şifre hatalı.'; er.hidden = false; $('#lp').value = '';
+            }, function () { busy = false; $('#lb').disabled = false; er.textContent = 'Bu tarayıcı güvenli girişi desteklemiyor (HTTPS gerekir).'; er.hidden = false; });
         });
     }
     window.__stDraft = function () { return S; };
-    function start() { dbGet().then(function (s) { S = merge(s); boot(); }); }
+    function start() { watchIdle(); dbGet().then(function (s) { S = merge(s); boot(); }); }
     var ok = false; try { ok = sessionStorage.getItem('sa-admin') === '1'; } catch (x) { }
     if (ok) { start(); } else { login(); }
 })();

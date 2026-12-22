@@ -8,3 +8,8 @@ Bu depo yalnızca SteelArt mağazasının tarayıcıdan incelenebilen görsel ö
 
 ## Yayın
 GitHub Pages, `main` dalındaki GitHub Actions iş akışıyla yayınlanır.
+
+## Güvenlik notları
+- Yönetim paneli tahmin edilemez bir adreste durur ve PBKDF2 ile doğrulanır; şifre depoda saklanmaz, yalnızca tuzlu karma (hash) bulunur.
+- Statik barındırmada HTTP başlıkları ayarlanamadığı için CSP `<meta>` ile uygulanır.
+- Gerçek sipariş/ödeme/müşteri verisi için sunucu (PHP/MySQL) gerekir.
