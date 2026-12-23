@@ -1024,7 +1024,10 @@
         var p = location.pathname; if (p.indexOf(B) === 0) { p = p.slice(B.length); }
         p = p.replace(/\/index\.html$/, '').replace(/^\/+|\/+$/g, '');
         if (!p) { return 'home'; }
-        if (p === 'urun' || p.indexOf('urun/') === 0) { return 'urun'; }
+        if (p === 'urun' || p.indexOf('urun/') === 0) {
+            var sl = p === 'urun' ? (new URLSearchParams(location.search).get('s') || '') : p.slice(5);
+            return sl && S && S.blocks && S.blocks['urun/' + sl] ? 'urun/' + sl : 'urun';
+        }
         if (p === 'sayfa') { return 'sayfa/' + (new URLSearchParams(location.search).get('s') || ''); }
         return p;
     }
@@ -1070,7 +1073,7 @@
             else if (src === 'sale') { list = act.filter(function (p) { return p.compare > p.price; }); }
             else if (src.indexOf('occ:') === 0) { var oc = src.slice(4); list = act.filter(function (p) { return (p.occasions || []).indexOf(oc) > -1; }); }
             else { list = act.filter(function (p) { return p.featured; }); if (list.length < n) { act.forEach(function (p) { if (list.indexOf(p) < 0) { list.push(p); } }); } }
-            list = list.slice(0, n); if (!list.length) { return bkPh(b, 'Bu seçimde gösterilecek ürün yok'); }
+            if (src !== 'manual') { list = list.slice(0, n); } if (!list.length) { return bkPh(b, src === 'manual' ? 'Seçtiğiniz ürünler yayında değil veya hiç ürün seçilmedi' : 'Bu seçimde gösterilecek ürün yok'); }
             var cols = Math.max(2, Math.min(5, +b.cols || 4));
             return bkBox(b, false, '<div class="section-header"><h2 class="section-title">' + esc(b.title || '') + '</h2>' + (b.linkText ? '<a class="section-link" href="' + esc(url(b.link || '/urunler/')) + '">' + esc(b.linkText) + '</a>' : '') + '</div><div class="product-grid bk-cols-' + cols + '">' + list.map(card).join('') + '</div>');
         },
