@@ -52,7 +52,135 @@
         if (!o.previewTypes || !o.previewTypes.length) { o.previewTypes = pvDefaults(); } migrate(o); o.layout = o.layout || {}; o.style = o.style || {}; o.themes = o.themes || {}; o.themeNames = o.themeNames || {}; o.live = o.live || 'a'; if (!o.themes[o.live] && o.live !== 'a') { o.live = 'a'; } o.blocks = o.blocks || {}; o.optSets = o.optSets || []; o.contentSets = o.contentSets || []; o.settings.ship = Object.assign({}, window.SAPV.SHIPDEF, o.settings.ship || {}); o.occasions = o.occasions || [{ id: 'sevgili', name: 'Sevgiliye', slug: 'sevgiliye', emoji: '💕' }, { id: 'anne', name: 'Anneye', slug: 'anneye', emoji: '🌷' }, { id: 'baba', name: 'Babaya', slug: 'babaya', emoji: '👔' }, { id: 'dogumgunu', name: 'Doğum günü', slug: 'dogum-gunu', emoji: '🎂' }, { id: 'yildonumu', name: 'Yıldönümü', slug: 'yildonumu', emoji: '💍' }, { id: 'arkadas', name: 'Arkadaşa', slug: 'arkadasa', emoji: '🎁' }]; o.discounts = o.discounts || { coupons: [], auto: [] }; o.discounts.campaigns = o.discounts.campaigns || [];
         return o;
     }
-    function persist() { var out = { v: 3 }; KEYS.forEach(function (k) { out[k] = S[k]; }); return dbPut(out); }
+    function syncCard() {
+        var g = gh(), m = smeta();
+        if (g) { return '<p class="sub">✔ Bağlı: <b>' + esc(g.repo) + '</b> (' + esc(g.branch || 'main') + '). Kaydettiğiniz her değişiklik otomatik olarak GitHub\'a gönderilir; diğer cihazınızda paneli açınca otomatik alınır. Son durum: <b>' + esc(SY.msg || (m.dirty ? 'Gönderilecek' : 'Eşitlendi')) + '</b>.</p><div class="row-btns"><button class="btn pri" data-a="ghsync">Şimdi eşitle</button><button class="btn" data-a="ghoff">Bu cihazdan bağlantıyı kaldır</button></div><p class="sub" style="margin-top:10px">Siparişler eşitlenmez (müşteri bilgisi içerdiği için), yalnızca ürün, şablon, tasarım ve ayarlar eşitlenir. Her cihazda bir kez bağlanmanız yeterli.</p>'; }
+        return '<p class="sub">Ürün, şablon, tasarım ve ayarlarınızı telefon ve bilgisayar arasında ortak kullanmak için panel verisini GitHub\'a kaydeder. Yayınlanan site de bu veriyi kullanır.</p><ol class="sub" style="padding-left:18px;line-height:1.7"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub\'da yeni erişim anahtarı oluşturun</a> (Fine-grained token).</li><li><b>Repository access</b>: yalnızca <b>SteelArt-Preview</b> deposu.</li><li><b>Permissions → Contents</b>: <b>Read and write</b>. Süre: istediğiniz (örn. 1 yıl).</li><li>Anahtarı aşağıya yapıştırın. Telefonda da aynısını yapın.</li></ol><div class="grid2"><label class="f"><span>Depo</span><input type="text" id="gh-repo" value="sibyu01/SteelArt-Preview"></label><label class="f"><span>Dal</span><input type="text" id="gh-br" value="main"></label></div><label class="f"><span>Erişim anahtarı</span><input type="password" id="gh-tk" autocomplete="off" placeholder="github_pat_…"></label><div class="row-btns"><button class="btn pri" data-a="ghconn">Bağlan</button></div><p class="sub" style="margin-top:8px">Anahtar yalnızca bu cihazın tarayıcısında saklanır. Telefon kaybolursa GitHub\'dan anahtarı iptal edin.</p>';
+    }
+    function persist(nosync) { var out = { v: 3 }; KEYS.forEach(function (k) { out[k] = S[k]; }); return dbPut(out).then(function () { if (!nosync) { syncDirty(); } }); }
+
+    /* ---------- GitHub eşitleme (telefon ↔ PC) ---------- */
+    var SY = { busy: false, again: false, timer: 0, seq: 0, asked: false, msg: '' };
+    function gh() { try { var g = JSON.parse(localStorage.getItem('sa-gh') || 'null'); return g && g.token && g.repo ? g : null; } catch (x) { return null; } }
+    function ghSave(g) { try { if (g) { localStorage.setItem('sa-gh', JSON.stringify(g)); } else { localStorage.removeItem('sa-gh'); } } catch (x) { } }
+    function smeta() { try { return JSON.parse(localStorage.getItem('sa-sync') || '{}'); } catch (x) { return {}; } }
+    function smetaSet(o) { try { localStorage.setItem('sa-sync', JSON.stringify(o)); } catch (x) { } }
+    function known() { try { return JSON.parse(localStorage.getItem('sa-gh-known') || '[]'); } catch (x) { return []; } }
+    function chip(t, cls) { SY.msg = t; var c = document.getElementById('syncst'); if (c) { c.textContent = t; c.className = 'syncst ' + (cls || ''); c.hidden = !t; } }
+    function ghFetch(g, path, o) {
+        o = o || {};
+        return fetch('https://api.github.com/repos/' + g.repo + path, { method: o.method || 'GET', cache: 'no-store', headers: Object.assign({ Authorization: 'Bearer ' + g.token, Accept: o.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, o.body ? { 'Content-Type': 'application/json' } : {}), body: o.body ? JSON.stringify(o.body) : undefined }).then(function (r) {
+            if (!r.ok && !(o.ok404 && r.status === 404)) { var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+            return r;
+        });
+    }
+    function ghErr(e) { return e && e.status === 401 ? 'Erişim anahtarı geçersiz veya süresi dolmuş.' : e && e.status === 403 ? 'Bu anahtarın yazma izni yok (Contents: Read and write olmalı).' : e && e.status === 404 ? 'Depo bulunamadı ya da anahtar bu depoya izinli değil.' : e && e.status === 422 ? 'Başka bir cihaz aynı anda kaydetti, tekrar denenecek.' : 'Bağlantı kurulamadı (internet?).'; }
+    function remoteGet(g) { return ghFetch(g, '/contents/data/store.json?ref=' + encodeURIComponent(g.branch || 'main'), { accept: 'application/vnd.github.raw+json', ok404: true }).then(function (r) { return r.status === 404 ? null : r.text().then(function (t) { var j = JSON.parse(t); return j && j.state ? j : null; }); }); }
+    function sha(str) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (b) { var u = new Uint8Array(b), h = ''; for (var i = 0; i < 10; i++) { h += ('0' + u[i].toString(16)).slice(-2); } return h; }); }
+    function packState() {
+        var st = { v: 3 }; KEYS.forEach(function (k) { st[k] = S[k]; });
+        var json = JSON.stringify(st), re = /"data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+\/=]+)"/g, m, list = [], files = {}, map = {};
+        while ((m = re.exec(json))) { list.push([m[0], m[1], m[2]]); }
+        return list.reduce(function (p, it) {
+            return p.then(function () { if (map[it[0]]) { return; } return sha(it[2]).then(function (h) { var ext = ({ jpeg: 'jpg', 'svg+xml': 'svg' })[it[1]] || it[1].replace(/[^a-z0-9]/g, ''), path = 'assets/uploads/' + h + '.' + ext; files[path] = it[2]; map[it[0]] = '"/' + path + '"'; }); });
+        }, Promise.resolve()).then(function () {
+            json = json.replace(re, function (x) { return map[x]; });
+            var rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            return { rev: rev, files: files, text: '{"rev":"' + rev + '","savedAt":"' + new Date().toISOString() + '","state":' + json + '}' };
+        });
+    }
+    function dlg(msg, btns) {
+        return new Promise(function (ok) {
+            var o = document.createElement('div'); o.className = 'sdlg';
+            o.innerHTML = '<div class="sbox"><p>' + msg + '</p><div class="sbt">' + btns.map(function (b, i) { return '<button class="btn' + (b[1] ? ' pri' : '') + '" data-i="' + i + '">' + esc(b[0]) + '</button>'; }).join('') + '</div></div>';
+            o.addEventListener('click', function (e) { var b = e.target.closest('[data-i]'); if (b) { o.remove(); ok(+b.dataset.i); } });
+            document.body.appendChild(o);
+        });
+    }
+    function syncDirty() {
+        if (!gh()) { return; }
+        var m = smeta(); m.dirty = true; smetaSet(m); SY.seq++; chip('☁ Gönderilecek…', 'wait');
+        clearTimeout(SY.timer); SY.timer = setTimeout(function () { syncPush(false); }, 5000);
+    }
+    function syncPush(manual) {
+        var g = gh(); if (!g) { return Promise.resolve(); }
+        if (SY.busy) { SY.again = true; return Promise.resolve(); }
+        SY.busy = true; chip('☁ Gönderiliyor…', 'wait'); var seq = SY.seq, br = g.branch || 'main', pk;
+        return remoteGet(g).then(function (rm) {
+            var m = smeta();
+            if (rm && rm.rev !== m.rev) {
+                return dlg('Bu veri <b>başka bir cihazda</b> daha yeni değiştirilmiş (' + esc(String(rm.savedAt || '').replace('T', ' ').slice(0, 16)) + '). Ne yapılsın?', [['Buluttakini al (bu cihazdaki değişiklikler silinir)', 0], ['Bu cihazınkini gönder (buluttakinin üzerine yazar)', 1], ['Vazgeç', 0]]).then(function (c) {
+                    if (c === 0) { return adopt(rm).then(function () { return 'stop'; }); }
+                    if (c === 1) { return 'go'; } return 'stop';
+                });
+            }
+            return 'go';
+        }).then(function (r) {
+            if (r === 'stop') { throw { stop: true }; }
+            return packState();
+        }).then(function (p) {
+            pk = p;
+            return ghFetch(g, '/git/ref/heads/' + encodeURIComponent(br)).then(function (r) { return r.json(); }).then(function (ref) {
+                var head = ref.object.sha;
+                return ghFetch(g, '/git/commits/' + head).then(function (r) { return r.json(); }).then(function (cm) {
+                    var kn = known(), paths = Object.keys(pk.files), tree = [];
+                    return paths.reduce(function (pr, path) {
+                        return pr.then(function () {
+                            if (kn.indexOf(path) > -1) { return; }
+                            return ghFetch(g, '/git/blobs', { method: 'POST', body: { content: pk.files[path], encoding: 'base64' } }).then(function (r) { return r.json(); }).then(function (b) { tree.push({ path: path, mode: '100644', type: 'blob', sha: b.sha }); });
+                        });
+                    }, Promise.resolve()).then(function () {
+                        return ghFetch(g, '/git/blobs', { method: 'POST', body: { content: pk.text, encoding: 'utf-8' } }).then(function (r) { return r.json(); });
+                    }).then(function (b) {
+                        tree.push({ path: 'data/store.json', mode: '100644', type: 'blob', sha: b.sha });
+                        return ghFetch(g, '/git/trees', { method: 'POST', body: { base_tree: cm.tree.sha, tree: tree } }).then(function (r) { return r.json(); });
+                    }).then(function (t) {
+                        return ghFetch(g, '/git/commits', { method: 'POST', body: { message: 'Panel: veri güncellendi (' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ')', tree: t.sha, parents: [head] } }).then(function (r) { return r.json(); });
+                    }).then(function (c) {
+                        return ghFetch(g, '/git/refs/heads/' + encodeURIComponent(br), { method: 'PATCH', body: { sha: c.sha, force: false } });
+                    }).then(function () { try { localStorage.setItem('sa-gh-known', JSON.stringify(kn.concat(paths.filter(function (x) { return kn.indexOf(x) < 0; })))); } catch (x) { } });
+                });
+            });
+        }).then(function () {
+            smetaSet({ rev: pk.rev, dirty: seq !== SY.seq }); SY.busy = false;
+            chip('☁ Eşitlendi — yayına ~1 dk', 'ok'); if (manual) { toast('GitHub\'a gönderildi. Site yaklaşık 1 dakikada güncellenir.'); }
+            if (SY.again || seq !== SY.seq) { SY.again = false; return syncPush(false); }
+        }).catch(function (e) {
+            SY.busy = false;
+            if (e && e.stop) { chip(smeta().dirty ? '☁ Beklemede' : '☁ Eşitlendi', smeta().dirty ? 'wait' : 'ok'); return; }
+            chip('⚠ Eşitlenemedi', 'err'); if (manual || !SY.asked) { SY.asked = true; toast(ghErr(e)); }
+            clearTimeout(SY.timer); SY.timer = setTimeout(function () { syncPush(false); }, e && e.status === 422 ? 3000 : 60000);
+        });
+    }
+    function adopt(rm) {
+        S = merge(rm.state); return persist(true).then(function () { smetaSet({ rev: rm.rev, dirty: false }); unmark(); chip('☁ Eşitlendi', 'ok'); if (curView !== 'preview' && typeof renderMain === 'function') { try { renderMain(); } catch (x) { } } });
+    }
+    function syncCheck() {
+        var g = gh(); if (!g || SY.busy || dirty) { return Promise.resolve(); }
+        return remoteGet(g).then(function (rm) {
+            var m = smeta(); if (!rm || rm.rev === m.rev) { chip(m.dirty ? '☁ Gönderilecek…' : '☁ Eşitlendi', m.dirty ? 'wait' : 'ok'); if (m.dirty && !SY.timer) { syncDirty(); } return; }
+            if (!m.dirty) { return adopt(rm).then(function () { toast('Başka cihazdaki değişiklikler alındı.'); }); }
+            if (SY.asked) { return; } SY.asked = true;
+            return dlg('Başka bir cihazda yapılmış değişiklikler var, bu cihazda da gönderilmemiş değişiklikleriniz var. Ne yapılsın?', [['Buluttakini al (bu cihazdakiler silinir)', 0], ['Bu cihazınkini gönder', 1], ['Sonra karar vereyim', 0]]).then(function (c) { if (c === 0) { return adopt(rm); } if (c === 1) { return syncPush(true); } });
+        }).catch(function () { chip('⚠ Eşitlenemedi', 'err'); });
+    }
+    function ghConnect() {
+        var repo = ($('#gh-repo').value || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, ''), br = ($('#gh-br').value || 'main').trim(), tk = ($('#gh-tk').value || '').trim();
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('Depo adı "kullanici/depo" biçiminde olmalı.'); return; }
+        var old = gh(); if (!tk && old && old.repo === repo) { tk = old.token; } if (!tk) { toast('Erişim anahtarını yapıştırın.'); return; }
+        var g = { repo: repo, branch: br, token: tk }; chip('☁ Bağlanılıyor…', 'wait');
+        ghFetch(g, '').then(function (r) { return r.json(); }).then(function (info) {
+            if (info.permissions && !info.permissions.push) { throw { status: 403 }; }
+            ghSave(g); return remoteGet(g);
+        }).then(function (rm) {
+            if (!rm) { return dlg('Bağlantı başarılı. Bulutta henüz veri yok. Bu cihazdaki ürün ve ayarlar GitHub\'a yüklensin mi?', [['Yükle', 1], ['Şimdi değil', 0]]).then(function (c) { if (c === 1) { chip('☁ Bağlı — gönderilmedi', 'wait'); renderMain(); return; } smetaSet({ rev: '', dirty: true }); return syncPush(true).then(function () { renderMain(); }); }); }
+            return dlg('Bağlantı başarılı. Bulutta <b>kayıtlı veri var</b> (' + esc(String(rm.savedAt || '').replace('T', ' ').slice(0, 16)) + ', ' + rm.state.products.length + ' ürün). Hangisi esas alınsın?', [['Buluttakini al (bu cihazdakiler silinir)', 1], ['Bu cihazınkini yükle (buluttakinin üzerine yazar)', 0], ['İptal', 0]]).then(function (c) {
+                if (c === 0) { return adopt(rm).then(function () { toast('Bulut verisi alındı.'); }); }
+                if (c === 1) { smetaSet({ rev: rm.rev, dirty: true }); return syncPush(true).then(function () { renderMain(); }); }
+                ghSave(old); chip(old ? SY.msg : '', ''); renderMain();
+            });
+        }).catch(function (e) { chip('⚠ Bağlanamadı', 'err'); toast(ghErr(e)); });
+    }
 
     /* ---------- Yardımcılar ---------- */
     var slugify = function (s) {
@@ -323,6 +451,7 @@
                 fld('Ödeme yöntemleri', 'S.settings.payMethods', { type: 'area', rows: 3, lines: 1, hint: 'Her satıra bir yöntem. Müşteri sipariş formunda seçer.' }) + fld('Ödeme bilgilendirme metni', 'S.settings.payNote', { type: 'area', rows: 2 }) + fld('Sipariş özeti notu', 'S.settings.orderNote', { type: 'area', rows: 2, hint: 'Sepet özetinin altında görünür.' }) + fld('WhatsApp mesajı — açılış satırı (isteğe bağlı)', 'S.settings.orderGreeting', { ph: 'Merhaba, web sitenizden sipariş vermek istiyorum.' }) + fld('WhatsApp mesajı — kapanış satırı', 'S.settings.orderClosing') + '</div>' +
                 '<div class="card"><h2>Satış ayarları</h2><div class="grid2">' + '<label class="chk"><input type="checkbox" data-b="S.settings.cartReminder" data-bool="1"' + (S.settings.cartReminder === false ? '' : ' checked') + '> Sepeti dolu bırakıp dönen müşteriye "Sepetinizde ürün sizi bekliyor" hatırlatması göster</label>' + fld('Hediye paketi varsayılan ücreti (TL)', 'S.settings.giftFee', { type: 'number', num: 1, min: 0, hint: 'Yeni ürünlerde başlangıç değeri. Her üründe ayrıca değiştirilebilir.' }) + fld('Hediye notu en fazla karakter', 'S.settings.giftNoteMax', { type: 'number', num: 1, min: 20, ph: '200' }) + '<label class="chk"><input type="checkbox" data-b="S.settings.orderLookup" data-bool="1"' + (S.settings.orderLookup ? ' checked' : '') + '> Sipariş sorgulama sayfasını aç (/siparis-sorgula/)</label>' + fld('Sipariş sorgulama adresi (sunucu API)', 'S.settings.orderApi', { ph: 'https://…/api/order-status', hint: 'Sunucu hazır olunca yazın. Boşsa yalnızca bu tarayıcıdaki siparişler sorgulanır (deneme).' }) + fld('"Son N adet" uyarı eşiği', 'S.settings.lowStock', { type: 'number', num: 1, min: 0, hint: 'Stok bu sayıya veya altına inince ürün sayfasında "Son N adet!" görünür. 0 = kapalı.' }) + '</div></div>' +
                 '<div class="card"><h2>Yönetici şifresi</h2><p class="sub">Şifre sitede açık saklanmaz, yalnızca tek yönlü bir karma (hash) saklanır. Yeni şifre için: yeni şifreyi yazın, üretilen kodu Claude\'a iletin; koda işlenince geçerli olur. Şifre kendisi kimseyle paylaşılmamalıdır.</p><div class="grid2"><label class="f"><span>Yeni şifre (en az 14 karakter)</span><input type="password" id="npw" autocomplete="new-password"></label><div><button class="btn" data-a="mkhash">Karma kodu üret</button></div></div><textarea id="nph" rows="3" readonly hidden style="width:100%;margin-top:8px;font-size:12px"></textarea></div>' +
+                '<div class="card"><h2>Telefon ve bilgisayar eşitleme</h2>' + syncCard() + '</div>' +
                 '<div class="card"><h2>Görseller ve depolama</h2><p class="sub" id="stor">Depolama hesaplanıyor…</p><p class="sub">Büyük görseller alanı doldurur. Bu düğme 160 KB üzeri görselleri 1200 px ve iyi kalitede yeniden sıkıştırır; mağaza görünümü değişmez.</p><button class="btn" data-a="optimg">Görselleri küçült</button></div><div class="card"><h2>Yedekleme</h2><p class="sub">Önizleme verileri bu tarayıcıda saklanır. Başka bir cihaza taşımak veya yedek almak için dışa aktarın. <b>' + (bkDays() === null ? 'Henüz yedek almadınız.' : bkDays() === 0 ? 'Son yedek: bugün.' : 'Son yedek: ' + bkDays() + ' gün önce.') + '</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="export">Yedeği indir</button><label class="btn" style="cursor:pointer">Yedekten yükle<input type="file" accept=".json" hidden data-a="import"></label><button class="btn dng" data-a="reset">Varsayılana sıfırla</button></div></div></div>';
         }
     };
@@ -409,7 +538,7 @@
     /* ---------- Çizim ---------- */
     var NAV = [['#/', 'Genel bakış', 'home'], ['#/orders', 'Siparişler', 'menu', 'SATIŞ'], ['#/production', 'Üretim listesi', 'grid'], ['#/reports', 'Raporlar', 'grid'], ['#/products', 'Ürünler', 'tag', 'KATALOG'], ['#/cats', 'Kategoriler', 'grid'], ['#/optsets', 'Şablonlar', 'layout'], ['#/discounts', 'İndirimler ve kuponlar', 'tag'], ['#/reviews', 'Yorumlar', 'menu'], ['#/pages', 'Sayfalar', 'grid', 'MAĞAZA'], ['#/editor', 'Görsel düzenleyici', 'layout'], ['#/menu', 'Menü', 'menu'], ['#/settings', 'Ayarlar', 'cog', 'AYARLAR'], ['#/trendyol', 'Trendyol aktarımı', 'grid', '', 'sub'], ['#/integration', 'Entegrasyon (API)', 'cog', '', 'sub']];
     function shell() {
-        $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
+        $('#app').innerHTML = '<div class="top"><button class="burger" id="burger" aria-label="Menü">☰</button><div class="brand"><i>S</i>STEELART <span style="font-weight:400;opacity:.6">Yönetim</span></div><span class="sp"></span><a class="syncst" id="syncst" href="#/settings" hidden></a><a class="view" href="' + B + '/" target="_blank">Mağazayı görüntüle ↗</a><button class="out" data-a="logout">Çıkış</button></div>' +
             '<nav class="side" id="side">' + '<button class="qsearch" data-a="cmdk">' + ic('search') + 'Ara…<kbd>Ctrl K</kbd></button>' + NAV.map(function (n) { return (n[3] ? '<div class="navg">' + n[3] + '</div>' : '') + '<a href="' + n[0] + '" data-nav="' + n[0] + '"' + (n[4] ? ' class="sub"' : '') + '>' + ic(n[2]) + n[1] + '</a>'; }).join('') + '</nav>' +
             '<div class="savebar" id="savebar"><b>Kaydedilmemiş değişiklikler</b><button class="btn" data-a="discard">Vazgeç</button><button class="btn pri" data-a="save">Kaydet</button></div><main id="main"></main>';
     }
@@ -1320,6 +1449,9 @@
         if (a === 'pgnew') { pgNew(); return; }
         if (a === 'pgdup') { var c2 = JSON.parse(JSON.stringify(S.pages[i])), nb = S.pages[i].slug + '-kopya'; while (S.pages.some(function (x) { return x.slug === nb; })) { nb += '-2'; } c2.slug = nb; c2.path = '/sayfa/?s=' + nb; c2.menuTitle = (c2.menuTitle || c2.title) + ' (kopya)'; c2.title = c2.menuTitle; c2.type = c2.type === 'custom' ? 'custom' : 'info'; if (S.blocks && S.blocks['sayfa/' + S.pages[i].slug]) { S.blocks['sayfa/' + nb] = JSON.parse(JSON.stringify(S.blocks['sayfa/' + S.pages[i].slug])); } S.pages.splice(i + 1, 0, c2); mark(); renderMain(); return; }
         if (a === 'pgmenu') { var pg2 = S.pages[i], arr2 = S[el.dataset.t]; if (arr2.some(function (m) { return m.url === pg2.path; })) { toast('Zaten menüde var.'); return; } arr2.push({ label: pg2.menuTitle || pg2.title, url: pg2.path }); mark(); toast('Eklendi. Kaydet\'e basmayı unutmayın.'); return; }
+        if (a === 'ghconn') { ghConnect(); return; }
+        if (a === 'ghsync') { syncPush(true); return; }
+        if (a === 'ghoff') { if (confirm('Bu cihazın GitHub bağlantısı kaldırılsın mı? (Veriler silinmez.)')) { ghSave(null); smetaSet({}); chip('', ''); renderMain(); } return; }
         if (a === 'mkhash') { var pw = $('#npw').value; if (pw.length < 14) { toast('Şifre en az 14 karakter olmalı.'); return; } mkHash(pw).then(function (h) { var t = $('#nph'); t.value = h; t.hidden = false; t.select(); $('#npw').value = ''; }); return; }
         if (a === 'save') { save(); return; }
         if (a === 'discard') { dbGet().then(function (s) { S = merge(s); unmark(); if (curNew) { location.hash = '#/products'; } else { route(); } }); return; }
@@ -2140,7 +2272,7 @@
         });
     }
     window.__stDraft = function () { return S; };
-    function start() { watchIdle(); dbGet().then(function (s) { S = merge(s); boot(); }); }
+    function start() { watchIdle(); dbGet().then(function (s) { S = merge(s); boot(); syncCheck(); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { syncCheck(); } }); }); }
     var ok = false; try { ok = sessionStorage.getItem('sa-admin') === '1'; } catch (x) { }
     if (ok) { start(); } else { login(); }
 })();

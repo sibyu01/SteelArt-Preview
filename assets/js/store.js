@@ -1181,7 +1181,11 @@
     function loadScript(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.body.appendChild(s); }); }
     function reveal() { document.documentElement.classList.remove('st-wait'); }
 
-    (function () { try { if (EDIT && window.parent !== window && window.parent.__stDraft) { var d = window.parent.__stDraft(); if (d) { return Promise.resolve(JSON.parse(JSON.stringify(d))); } } } catch (e) { } return loadState().catch(function () { return null; }); })().then(function (saved) {
+    (function () { try { if (EDIT && window.parent !== window && window.parent.__stDraft) { var d = window.parent.__stDraft(); if (d) { return Promise.resolve(JSON.parse(JSON.stringify(d))); } } } catch (e) { } return Promise.all([loadState().catch(function () { return null; }), fetch(B + '/data/store.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (x) {
+        var local = x[0], rm = x[1], m = {}; try { m = JSON.parse(localStorage.getItem('sa-sync') || '{}'); } catch (e) { }
+        if (rm && rm.state && rm.state.v === 3 && !(local && m.dirty)) { return rm.state; }
+        return local;
+    }); })().then(function (saved) {
         S = merge(D, saved); try { applyTheme(); } catch (e) { if (window.console) { console.error(e); } } P = S.products; S.reviews = S.reviews || []; P.forEach(function (p) { var rs = S.reviews.filter(function (r) { return r.pid === p.id; }); p.rc = rs.length; p.rating = rs.length ? Math.round(rs.reduce(function (a, r) { return a + (Number(r.stars) || 0); }, 0) / rs.length * 10) / 10 : 0; }); P.forEach(function (p) { p.options = p.options || []; p.images = p.images || []; p.features = p.features || []; p.highlights = p.highlights || []; p.tabFeatures = p.tabFeatures || []; p.tabShipping = p.tabShipping || []; p.tabReturn = p.tabReturn || []; bySlug[p.id] = p; });
         try {
             chrome();
