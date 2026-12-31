@@ -1,0 +1,17 @@
+{
+  "name": "SteelArt Yönetim",
+  "short_name": "SteelArt",
+  "description": "SteelArt Kuyumculuk mağaza yönetim paneli",
+  "start_url": "/SteelArt-Preview/yonetim-hkdh4sqgd6/",
+  "scope": "/SteelArt-Preview/yonetim-hkdh4sqgd6/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1a1a",
+  "theme_color": "#1a1a1a",
+  "lang": "tr",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

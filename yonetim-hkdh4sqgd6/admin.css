@@ -286,3 +286,16 @@ tr.row.sel{background:#faf5e8}td[data-nogo]{cursor:default}
 
 .syncst{font-size:12px;padding:4px 10px;border-radius:99px;background:#2b2b2b;color:#ddd;text-decoration:none;margin-right:10px;white-space:nowrap}.syncst.ok{background:#1f3d2a;color:#9be7b0}.syncst.wait{background:#4a3b12;color:#ffd978}.syncst.err{background:#4a1b1b;color:#ffb3b3}.syncst[hidden]{display:none}
 .sdlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}.sdlg .sbox{background:#fff;border-radius:14px;padding:20px;max-width:440px;width:100%}.sdlg .sbox p{margin:0 0 14px;line-height:1.5}.sdlg .sbt{display:flex;flex-direction:column;gap:8px}.sdlg .sbt .btn{justify-content:center;text-align:center;white-space:normal}
+
+.edfab{display:none}
+@media (max-width:1100px){.edfab{display:flex;gap:8px;position:fixed;left:12px;right:12px;bottom:12px;z-index:60;padding:8px;background:rgba(255,255,255,.96);border:1px solid #ddd;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.2)}.edfab .btn{flex:1;justify-content:center;min-height:46px}.edroot{padding-bottom:84px}}
+@media (max-width:700px){
+ input,select,textarea{font-size:16px!important}
+ .btn{min-height:42px}
+ table.ptab,table.ptab tbody{display:block}table.ptab thead{display:none}
+ table.ptab tr.row{display:grid;grid-template-columns:30px 1fr auto;grid-template-areas:"c n n" ". p s" ". st st";gap:4px 10px;padding:12px 10px;border-bottom:1px solid #eee;align-items:center}
+ table.ptab tr.row td{display:block;padding:0;border:0;white-space:normal}
+ table.ptab tr.row td:nth-child(1){grid-area:c}table.ptab tr.row td:nth-child(2){grid-area:n}table.ptab tr.row td:nth-child(3){grid-area:st}table.ptab tr.row td:nth-child(4){grid-area:p;text-align:left!important}table.ptab tr.row td:nth-child(5){grid-area:s;text-align:right}table.ptab tr.row td.hm{display:none}
+ table.ptab .nm{align-items:center}
+}
+@media (max-width:700px){.btn.sm{min-height:36px}.btn.ico{min-height:36px;min-width:36px;padding:0 8px}#main input,#main select{min-width:0;max-width:100%}}

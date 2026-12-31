@@ -432,6 +432,7 @@
                 '<div class="seg" id="ed-dv"><button type="button" data-dv="d">Bilgisayar</button><button type="button" data-dv="t">Tablet</button><button type="button" data-dv="m">Telefon</button></div>' +
                 '<div class="seg"><button type="button" id="ed-undo" title="Geri al (Ctrl+Z)">↶</button><button type="button" id="ed-redo" title="Yinele (Ctrl+Y)">↷</button></div>' +
                 '<span class="edsave"><button class="btn" data-a="discard" id="ed-dis">Vazgeç</button><button class="btn pri" data-a="save" id="ed-save">Kaydet</button></span></div>' +
+                '<div class="edfab"><button type="button" class="btn" id="ed-fabup">↑ Önizleme</button><button type="button" class="btn pri" id="ed-fab">Kaydet</button></div>' +
                 '<div class="edgrid"><div class="edframe" id="ed-wrap"><iframe id="ed-fr" title="Site önizlemesi"></iframe></div><aside class="edside"><div class="card"><div class="tabs mini" id="ed-tabs"></div><div id="ed-panel"></div></div></aside></div></div>';
         },
         menu: function () {
@@ -451,6 +452,7 @@
                 fld('Ödeme yöntemleri', 'S.settings.payMethods', { type: 'area', rows: 3, lines: 1, hint: 'Her satıra bir yöntem. Müşteri sipariş formunda seçer.' }) + fld('Ödeme bilgilendirme metni', 'S.settings.payNote', { type: 'area', rows: 2 }) + fld('Sipariş özeti notu', 'S.settings.orderNote', { type: 'area', rows: 2, hint: 'Sepet özetinin altında görünür.' }) + fld('WhatsApp mesajı — açılış satırı (isteğe bağlı)', 'S.settings.orderGreeting', { ph: 'Merhaba, web sitenizden sipariş vermek istiyorum.' }) + fld('WhatsApp mesajı — kapanış satırı', 'S.settings.orderClosing') + '</div>' +
                 '<div class="card"><h2>Satış ayarları</h2><div class="grid2">' + '<label class="chk"><input type="checkbox" data-b="S.settings.cartReminder" data-bool="1"' + (S.settings.cartReminder === false ? '' : ' checked') + '> Sepeti dolu bırakıp dönen müşteriye "Sepetinizde ürün sizi bekliyor" hatırlatması göster</label>' + fld('Hediye paketi varsayılan ücreti (TL)', 'S.settings.giftFee', { type: 'number', num: 1, min: 0, hint: 'Yeni ürünlerde başlangıç değeri. Her üründe ayrıca değiştirilebilir.' }) + fld('Hediye notu en fazla karakter', 'S.settings.giftNoteMax', { type: 'number', num: 1, min: 20, ph: '200' }) + '<label class="chk"><input type="checkbox" data-b="S.settings.orderLookup" data-bool="1"' + (S.settings.orderLookup ? ' checked' : '') + '> Sipariş sorgulama sayfasını aç (/siparis-sorgula/)</label>' + fld('Sipariş sorgulama adresi (sunucu API)', 'S.settings.orderApi', { ph: 'https://…/api/order-status', hint: 'Sunucu hazır olunca yazın. Boşsa yalnızca bu tarayıcıdaki siparişler sorgulanır (deneme).' }) + fld('"Son N adet" uyarı eşiği', 'S.settings.lowStock', { type: 'number', num: 1, min: 0, hint: 'Stok bu sayıya veya altına inince ürün sayfasında "Son N adet!" görünür. 0 = kapalı.' }) + '</div></div>' +
                 '<div class="card"><h2>Yönetici şifresi</h2><p class="sub">Şifre sitede açık saklanmaz, yalnızca tek yönlü bir karma (hash) saklanır. Yeni şifre için: yeni şifreyi yazın, üretilen kodu Claude\'a iletin; koda işlenince geçerli olur. Şifre kendisi kimseyle paylaşılmamalıdır.</p><div class="grid2"><label class="f"><span>Yeni şifre (en az 14 karakter)</span><input type="password" id="npw" autocomplete="new-password"></label><div><button class="btn" data-a="mkhash">Karma kodu üret</button></div></div><textarea id="nph" rows="3" readonly hidden style="width:100%;margin-top:8px;font-size:12px"></textarea></div>' +
+                '<div class="card"><h2>Telefona uygulama olarak ekle</h2><p class="sub">Paneli Ana ekrana ekleyin: tam ekran, kendi ikonuyla açılır, adres çubuğu görünmez.</p><div class="row-btns"><button class="btn pri" id="pwab" data-a="pwainstall"' + (PWA ? '' : ' hidden') + '>Uygulamayı yükle</button></div><ul class="sub" style="padding-left:18px;line-height:1.7"><li><b>Android (Chrome):</b> sağ üst ⋮ menü → <b>Uygulamayı yükle</b> (ya da <b>Ana ekrana ekle</b>).</li><li><b>iPhone (Safari):</b> alttaki Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</li><li>Bu adresi PC\'de de aynı şekilde yükleyebilirsiniz (adres çubuğundaki yükle simgesi).</li></ul></div>' +
                 '<div class="card"><h2>Telefon ve bilgisayar eşitleme</h2>' + syncCard() + '</div>' +
                 '<div class="card"><h2>Görseller ve depolama</h2><p class="sub" id="stor">Depolama hesaplanıyor…</p><p class="sub">Büyük görseller alanı doldurur. Bu düğme 160 KB üzeri görselleri 1200 px ve iyi kalitede yeniden sıkıştırır; mağaza görünümü değişmez.</p><button class="btn" data-a="optimg">Görselleri küçült</button></div><div class="card"><h2>Yedekleme</h2><p class="sub">Önizleme verileri bu tarayıcıda saklanır. Başka bir cihaza taşımak veya yedek almak için dışa aktarın. <b>' + (bkDays() === null ? 'Henüz yedek almadınız.' : bkDays() === 0 ? 'Son yedek: bugün.' : 'Son yedek: ' + bkDays() + ' gün önce.') + '</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="export">Yedeği indir</button><label class="btn" style="cursor:pointer">Yedekten yükle<input type="file" accept=".json" hidden data-a="import"></label><button class="btn dng" data-a="reset">Varsayılana sıfırla</button></div></div></div>';
         }
@@ -478,7 +480,7 @@
         var bar = nsel ? '<div class="bulk"><b>' + nsel + ' ürün seçili</b><button class="btn sm" data-a="bpub">Yayına al</button><button class="btn sm" data-a="bdraft">Taslağa al</button><button class="btn sm" data-a="bpanel" data-k="p">Fiyat…</button><button class="btn sm" data-a="bpanel" data-k="s">Stok…</button> <button class="btn sm" data-a="bshort" title="Boş kısa adları başlıktan türet">Kısa ad öner</button><button class="btn sm" data-a="bpanel" data-k="h">Hazırlık süresi…</button><button class="btn sm" data-a="bmerge" title="Seçili ilanları tek ilanda renk/model seçeneği yap">Birleştir</button><button class="btn sm" data-a="bpanel" data-k="g">Hediye paketi…</button><button class="btn sm" data-a="bdupl">Çoğalt</button><select id="bset">' + bsetOpts() + '</select><select id="bcat"><option value="">Kategori değiştir…</option><option value="__none">Kategorisiz</option>' + S.cats.map(function (c) { return '<option value="' + esc(c.slug) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><button class="btn sm dng" data-a="bdel">Sil</button><span class="sp"></span><button class="btn sm" data-a="bclear">Seçimi kaldır</button></div>' + (BP ? bulkPanel() : '') : '';
         var info = '<div class="plinfo">' + list.length + ' ürün' + (filt ? ' (toplam ' + S.products.length + ')' : '') + (filt ? ' <button class="btn sm" data-a="pclear">Filtreleri temizle</button>' : '') + '</div>';
         if (!list.length) { return info + '<div class="empty">Ürün bulunamadı.</div>'; }
-        return info + bar + '<table class="t"><thead><tr><th style="width:34px"><input type="checkbox" data-a="psall"' + (vis === list.length && vis ? ' checked' : '') + ' aria-label="Tümünü seç"></th><th>Ürün</th><th>Durum</th><th style="text-align:right">Fiyat</th><th>Stok</th><th class="hm">Kategori</th></tr></thead><tbody>' + list.map(function (p) {
+        return info + bar + '<table class="t ptab"><thead><tr><th style="width:34px"><input type="checkbox" data-a="psall"' + (vis === list.length && vis ? ' checked' : '') + ' aria-label="Tümünü seç"></th><th>Ürün</th><th>Durum</th><th style="text-align:right">Fiyat</th><th>Stok</th><th class="hm">Kategori</th></tr></thead><tbody>' + list.map(function (p) {
             return '<tr class="row' + (q.sel[p.id] ? ' sel' : '') + '" data-go="#/products/' + esc(p.id) + '"><td data-nogo="1"><input type="checkbox" data-psel="' + esc(p.id) + '"' + (q.sel[p.id] ? ' checked' : '') + ' aria-label="Seç"></td><td><div class="nm">' + thumb(p) + '<span>' + esc(p.name) + '<span class="hint" style="font-weight:400">' + p.options.length + ' seçenek' + (allBarcodes(p).length ? ' · ' + allBarcodes(p).length + ' barkod' : '') + '</span></span></div></td><td>' + pillFor(p) + '</td><td style="text-align:right;font-weight:600;white-space:nowrap">' + (p.compare > p.price ? '<s class="hint" style="font-weight:400">' + money(p.compare) + '</s> ' : '') + money(p.price) + ' TL</td><td>' + stockHtml(p.stock) + '</td><td class="hm">' + esc(catName(p.category)) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
@@ -1449,6 +1451,7 @@
         if (a === 'pgnew') { pgNew(); return; }
         if (a === 'pgdup') { var c2 = JSON.parse(JSON.stringify(S.pages[i])), nb = S.pages[i].slug + '-kopya'; while (S.pages.some(function (x) { return x.slug === nb; })) { nb += '-2'; } c2.slug = nb; c2.path = '/sayfa/?s=' + nb; c2.menuTitle = (c2.menuTitle || c2.title) + ' (kopya)'; c2.title = c2.menuTitle; c2.type = c2.type === 'custom' ? 'custom' : 'info'; if (S.blocks && S.blocks['sayfa/' + S.pages[i].slug]) { S.blocks['sayfa/' + nb] = JSON.parse(JSON.stringify(S.blocks['sayfa/' + S.pages[i].slug])); } S.pages.splice(i + 1, 0, c2); mark(); renderMain(); return; }
         if (a === 'pgmenu') { var pg2 = S.pages[i], arr2 = S[el.dataset.t]; if (arr2.some(function (m) { return m.url === pg2.path; })) { toast('Zaten menüde var.'); return; } arr2.push({ label: pg2.menuTitle || pg2.title, url: pg2.path }); mark(); toast('Eklendi. Kaydet\'e basmayı unutmayın.'); return; }
+        if (a === 'pwainstall') { if (PWA) { PWA.prompt(); PWA = null; } return; }
         if (a === 'ghconn') { ghConnect(); return; }
         if (a === 'ghsync') { syncPush(true); return; }
         if (a === 'ghoff') { if (confirm('Bu cihazın GitHub bağlantısı kaldırılsın mı? (Veriler silinmez.)')) { ghSave(null); smetaSet({}); chip('', ''); renderMain(); } return; }
@@ -1848,9 +1851,10 @@
             for (var i = 0; i < t.childNodes.length; i++) { if (okText(t.childNodes[i])) { return { type: 'text', node: t.childNodes[i] }; } }
             return null;
         }
+        function toPanel() { if (window.innerWidth <= 1100) { setTimeout(function () { var p = $('#ed-panel'); if (p) { p.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120); } }
         function choose(x) {
-            if (x.type === 'block') { cur2 = null; selB = x.id; selK = 'bk:' + x.id; EDT.tab = 'edit'; show(); box(x, true); return; }
-            selB = ''; cur2 = x; box(x, true); EDT.tab = 'edit'; show();
+            if (x.type === 'block') { cur2 = null; selB = x.id; selK = 'bk:' + x.id; EDT.tab = 'edit'; show(); box(x, true); toPanel(); return; }
+            selB = ''; cur2 = x; box(x, true); EDT.tab = 'edit'; show(); toPanel();
         }
         function chips() {
             if (!doc) { return; }
@@ -1902,6 +1906,8 @@
         window.__edSaved = function () { say('Kaydedildi ✓'); topbar(); };
         window.removeEventListener('resize', window.__edFit); window.__edFit = fit; window.addEventListener('resize', fit);
         sel.onchange = function () { load(); show(); };
+        $('#ed-fab').onclick = function () { $('#ed-save').click(); };
+        $('#ed-fabup').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
         $('#ed-thw').onchange = function (e) { if (e.target.id !== 'ed-thsel') { return; } EDT.theme = e.target.value; load(); show(); };
         $('#ed-thnew').onclick = function () { newTheme(EDT.theme); };
         $('#ed-own').onclick = function (e) {
@@ -2272,6 +2278,8 @@
         });
     }
     window.__stDraft = function () { return S; };
+    try { if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/SteelArt-Preview/yonetim-hkdh4sqgd6/sw.js').catch(function () { }); } } catch (x) { }
+    var PWA = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA = e; var b = document.getElementById('pwab'); if (b) { b.hidden = false; } });
     function start() { watchIdle(); dbGet().then(function (s) { S = merge(s); boot(); syncCheck(); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { syncCheck(); } }); }); }
     var ok = false; try { ok = sessionStorage.getItem('sa-admin') === '1'; } catch (x) { }
     if (ok) { start(); } else { login(); }
